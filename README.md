@@ -28,11 +28,9 @@ screenshots/
 └── embed-widget.png    # Borderless embeddable widget mode
 ```
 
-<!-- Uncomment after adding your PNGs:
 ![Flat Map View](screenshots/flat-map.png)
 ![3D Globe View](screenshots/globe-view.png)
 ![Embed Widget View](screenshots/embed-widget.png)
--->
 
 ## Quick Start
 
@@ -91,4 +89,4 @@ window.addEventListener('message', (event) => {
 
 ## License
 
-This project is licensed under **Creative Commons Attribution-NonCommercial-NoDerivatives-SpecialEntities 4.0 International**. See the [LICENSE](LICENSE) file for full terms and restrictions.
+This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See the [LICENSE](LICENSE) file for full terms.
