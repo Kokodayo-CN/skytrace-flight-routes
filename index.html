@@ -987,11 +987,17 @@
       return d3.geoDistance([lng, lat], center) < Math.PI / 2 - 0.02;
     }
 
-    function countryCodeToFlag(iso2) {
-      if (!iso2 || iso2.length !== 2 || !/^[A-Za-z]{2}$/.test(iso2)) return '✈️';
-      return String.fromCodePoint(...[...iso2.toUpperCase()].map(c => 127397 + c.charCodeAt(0)));
+    function getFlagUrl(iso2) {
+      if (!iso2 || iso2.length !== 2 || !/^[A-Za-z]{2}$/.test(iso2)) return '';
+      return `https://flagcdn.com/24x18/${iso2.toLowerCase()}.png`;
     }
-
+    
+    function countryCodeToFlagHtml(iso2) {
+        const url = getFlagUrl(iso2);
+        if (!url) return '';
+        return `<img src="${url}" alt="${iso2.toUpperCase()}" class="inline-block w-4 h-3 object-cover rounded-[2px] align-middle mr-0.5" onerror="this.style.display='none'">`;
+    }
+    
     function getAirportFreqColor(count, maxCount, isDark) {
       if (!count || count <= 0) return '#94a3b8';
       const ratio = maxCount <= 1 ? 0.5 : (count - 1) / (maxCount - 1);
@@ -1143,6 +1149,7 @@
           g.append('circle').attr('class', 'airport-dot');
           const tag = g.append('g').attr('class', 'airport-tag');
           tag.append('rect').attr('class', 'airport-tag-rect');
+          tag.append('image').attr('class', 'airport-tag-flag');
           tag.append('text').attr('class', 'airport-tag-text');
           return g;
         });
@@ -1186,16 +1193,23 @@
         .attr('stroke', d => d.count > 0 ? d.freqColor : 'rgba(148, 163, 184, 0.4)')
         .attr('stroke-opacity', 0.75)
         .attr('stroke-width', 1);
-
+      apGroups.select('.airport-tag-flag')
+        .attr('x', 4)
+              .attr('y', 3.5)
+              .attr('width', 12)
+              .attr('height', 9)
+              .attr('href', d => getFlagUrl(d.country))
+              .attr('display', d => getFlagUrl(d.country) ? null : 'none');
+      
       apGroups.select('.airport-tag-text')
-        .attr('x', 26)
+        .attr('x', d => getFlagUrl(d.country) ? 34 : 26)
         .attr('y', 11.5)
         .attr('text-anchor', 'middle')
         .attr('font-family', 'JetBrains Mono, monospace')
         .attr('font-size', '9.5px')
         .attr('font-weight', '600')
         .attr('fill', isDark ? '#e2e8f0' : '#0f172a')
-        .text(d => `${countryCodeToFlag(d.country)} ${d.code}`);
+        .text(d => d.code);
 
       updateAirportTagLayout(k);
     }
@@ -1482,7 +1496,7 @@
               </button>
             </div>
             <div class="text-[11px] text-slate-400 mt-1">
-              ${countryCodeToFlag(a1?.country)} ${escapeHtml(a1?.country || '')} → ${countryCodeToFlag(a2?.country)} ${escapeHtml(a2?.country || '')}
+              ${countryCodeToFlagHtml(a1?.country)} ${escapeHtml(a1?.country || '')} → ${countryCodeToFlagHtml(a2?.country)} ${escapeHtml(a2?.country || '')}
             </div>
             <div class="mt-1.5 pt-1.5 border-t border-slate-800/70 flex items-center justify-between text-[11px] font-mono">
               <span style="color:${color}">${km.toLocaleString()} km</span>
