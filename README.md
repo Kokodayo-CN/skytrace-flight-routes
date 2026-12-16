@@ -24,8 +24,6 @@
 
 ## Sample Screenshots
 
-> To add screenshots to your GitHub repository, open `index.html` in your browser, capture screenshots of the Flat Map and 3D Globe views, and save them under `screenshots/`:
-
 ```text
 screenshots/
 ├── flat-map.png        # Natural Earth view with country & airport heatmaps
