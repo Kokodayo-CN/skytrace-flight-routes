@@ -1,0 +1,2063 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkyTrace — Interactive Flight Routes &amp; Embeddable Map</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    html, body { height: 100%; margin: 0; font-family: 'Inter', system-ui, sans-serif; }
+    .map-svg { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; }
+    .country-path { transition: fill 0.25s ease, opacity 0.2s ease; }
+    .country-path:hover { opacity: 0.9; }
+    .route-arc { fill: none; stroke-linecap: round; transition: stroke-opacity 0.2s, stroke-width 0.2s; cursor: pointer; }
+    .route-arc:hover { stroke-opacity: 1 !important; }
+    .airport-group { cursor: pointer; }
+    .airport-tag-rect { rx: 4; ry: 4; }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    @keyframes pulseRing {
+      0% { transform: scale(1); opacity: 0.75; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+    .pulse-ring { transform-box: fill-box; transform-origin: center; animation: pulseRing 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased overflow-hidden flex flex-col h-screen transition-colors duration-200">
+
+  <!-- Top Header (Hidden in Embed Mode) -->
+  <header id="appHeader" class="shrink-0 h-14 border-b border-slate-800/80 bg-slate-900/90 backdrop-blur px-3 sm:px-5 flex items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 shrink-0">
+        <i data-lucide="plane" class="w-4 h-4"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="font-semibold text-sm sm:text-base tracking-tight truncate">SkyTrace</h1>
+          <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/10 text-sky-400 border border-sky-500/20">Flight Route Map</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button id="btnAddFlight" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs sm:text-sm transition shadow-sm shadow-sky-500/20">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span>Add Flight</span>
+      </button>
+      <button id="btnMapPick" title="Click two airports on the map to add a flight" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700 hover:border-sky-500/60 bg-slate-800/70 hover:bg-slate-800 text-xs font-medium transition">
+        <i data-lucide="crosshair" class="w-3.5 h-3.5 text-sky-400"></i>
+        <span>Pick on Map</span>
+      </button>
+      <button id="btnEmbedModal" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 text-xs font-medium transition">
+        <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">Embed Widget</span>
+      </button>
+      <button id="btnThemeToggle" title="Toggle Light/Dark theme" class="p-1.5 rounded-lg border border-slate-700 bg-slate-800/70 hover:bg-slate-800 text-slate-300 transition">
+        <i data-lucide="sun" class="w-4 h-4"></i>
+      </button>
+      <button id="btnToggleSidebar" title="Toggle Flight Log" class="lg:hidden p-1.5 rounded-lg border border-slate-700 bg-slate-800/70 hover:bg-slate-800 text-slate-300 transition">
+        <i data-lucide="panel-right" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Embed Mode Floating Bar (Shown ONLY when ?embed=1 or Preview Embed Mode) -->
+  <div id="embedBar" class="hidden shrink-0 h-10 border-b border-slate-800/70 bg-slate-900/80 backdrop-blur px-3 flex items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-2 text-xs font-medium">
+      <i data-lucide="plane" class="w-3.5 h-3.5 text-sky-400"></i>
+      <span>Flight Routes</span>
+      <span id="embedStatsMini" class="text-slate-400 font-mono text-[11px] hidden sm:inline"></span>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <button id="btnEmbedAdd" class="hidden items-center gap-1 px-2 py-1 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-[11px] transition">
+        <i data-lucide="plus" class="w-3 h-3"></i> Add Flight
+      </button>
+      <button id="btnExitEmbedPreview" class="hidden items-center gap-1 px-2 py-1 rounded border border-amber-500/40 bg-amber-500/15 text-amber-300 text-[11px] font-medium hover:bg-amber-500/25 transition">
+        <i data-lucide="minimize-2" class="w-3 h-3"></i> Exit Preview
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex min-h-0 relative overflow-hidden">
+
+    <!-- Map Canvas Area -->
+    <main class="flex-1 flex flex-col min-w-0 relative bg-slate-950" id="mapContainerWrap">
+
+      <!-- KPI Stats Strip -->
+      <div id="statsBar" class="shrink-0 grid grid-cols-3 sm:grid-cols-5 gap-2 px-3 py-2 border-b border-slate-800/70 bg-slate-900/50 backdrop-blur-sm z-10">
+        <div class="px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-800/80">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Routes Flown</div>
+          <div id="statRoutes" class="text-sm sm:text-base font-bold font-mono text-slate-100">0</div>
+        </div>
+        <div class="px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-800/80">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Distance</div>
+          <div id="statDistance" class="text-sm sm:text-base font-bold font-mono text-sky-400">0 km</div>
+        </div>
+        <div class="px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-800/80">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Air Time</div>
+          <div id="statHours" class="text-sm sm:text-base font-bold font-mono text-emerald-400">0 hrs</div>
+        </div>
+        <div class="hidden sm:block px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-800/80">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Airports</div>
+          <div id="statAirports" class="text-sm sm:text-base font-bold font-mono text-amber-400">0</div>
+        </div>
+        <div class="hidden sm:block px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-800/80">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Countries</div>
+          <div id="statCountries" class="text-sm sm:text-base font-bold font-mono text-indigo-400">0</div>
+        </div>
+      </div>
+
+      <!-- Interactive Map Viewport -->
+      <div id="mapViewport" class="flex-1 relative overflow-hidden">
+        <svg id="worldSvg" class="map-svg"></svg>
+
+        <!-- Map Loading Overlay -->
+        <div id="mapLoading" class="absolute inset-0 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm z-20">
+          <div class="flex flex-col items-center gap-2 text-slate-300 text-sm">
+            <div class="w-7 h-7 border-2 border-sky-400 border-t-transparent rounded-full animate-spin"></div>
+            <span>Loading global vector atlas...</span>
+          </div>
+        </div>
+
+        <!-- Map Pick Mode Banner -->
+        <div id="mapPickBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-full bg-sky-500 text-slate-950 font-semibold text-xs shadow-lg flex items-center gap-2">
+          <i data-lucide="crosshair" class="w-4 h-4"></i>
+          <span id="mapPickText">Click an origin airport on the map</span>
+          <button id="btnCancelPick" class="ml-1 px-2 py-0.5 rounded-full bg-slate-950/20 hover:bg-slate-950/30 text-[11px]">Cancel</button>
+        </div>
+
+        <!-- Floating Map Controls (Bottom Left) -->
+        <div class="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-1.5">
+          <div class="inline-flex rounded-lg border border-slate-700/80 bg-slate-900/90 backdrop-blur p-0.5 text-[11px] font-medium shadow-lg">
+            <button data-proj="naturalEarth1" class="proj-btn px-2.5 py-1 rounded-md bg-sky-500 text-slate-950 font-semibold transition">Flat</button>
+            <button data-proj="orthographic" class="proj-btn px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition">3D Globe</button>
+          </div>
+
+          <button id="btnToggleTags" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-sky-500/40 bg-slate-900/90 backdrop-blur text-[11px] font-medium text-sky-300 shadow-lg transition">
+            <i data-lucide="tag" class="w-3.5 h-3.5"></i>
+            <span>Airport Tags</span>
+          </button>
+
+          <button id="btnTogglePlanes" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/40 bg-slate-900/90 backdrop-blur text-[11px] font-medium text-emerald-300 shadow-lg transition">
+            <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Live Planes</span>
+          </button>
+        </div>
+
+        <!-- Zoom Controls (Bottom Right) -->
+        <div class="absolute bottom-3 right-3 z-10 flex flex-col gap-1">
+          <button id="btnZoomIn" title="Zoom In" class="w-8 h-8 rounded-lg border border-slate-700/80 bg-slate-900/90 backdrop-blur hover:bg-slate-800 flex items-center justify-center text-slate-200 shadow-lg transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+          </button>
+          <button id="btnZoomOut" title="Zoom Out" class="w-8 h-8 rounded-lg border border-slate-700/80 bg-slate-900/90 backdrop-blur hover:bg-slate-800 flex items-center justify-center text-slate-200 shadow-lg transition">
+            <i data-lucide="minus" class="w-4 h-4"></i>
+          </button>
+          <button id="btnZoomReset" title="Reset View" class="w-8 h-8 rounded-lg border border-slate-700/80 bg-slate-900/90 backdrop-blur hover:bg-slate-800 flex items-center justify-center text-slate-200 shadow-lg transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- Legend (Top Left) -->
+        <div id="mapLegend" class="hidden sm:flex flex-wrap absolute top-3 left-3 z-10 items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg border border-slate-800/80 bg-slate-900/85 backdrop-blur text-[11px] text-slate-300 shadow max-w-[calc(100%-24px)]">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-emerald-400 inline-block rounded"></span> Short</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-purple-400 inline-block rounded"></span> Medium</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-amber-400 inline-block rounded"></span> Long</span>
+          <span class="border-l border-slate-700 pl-2.5 flex items-center gap-1.5">
+            <span class="text-slate-400">Country:</span>
+            <span class="text-[10px] text-slate-400">Occasional visit</span>
+            <span class="inline-flex h-2 w-10 rounded-sm overflow-hidden">
+              <span class="flex-1 bg-blue-950"></span>
+              <span class="flex-1 bg-blue-700"></span>
+              <span class="flex-1 bg-blue-500"></span>
+              <span class="flex-1 bg-sky-400"></span>
+            </span>
+            <span class="text-[10px] text-sky-300 font-medium">Base</span>
+          </span>
+          <span class="border-l border-slate-700 pl-2.5 flex items-center gap-1.5">
+            <span class="text-slate-400">Airport:</span>
+            <span class="text-[10px] text-slate-400">Occasional visit</span>
+            <span class="inline-flex h-2 w-10 rounded-sm overflow-hidden">
+              <span class="flex-1 bg-amber-300"></span>
+              <span class="flex-1 bg-orange-400"></span>
+              <span class="flex-1 bg-rose-500"></span>
+            </span>
+            <span class="text-[10px] text-rose-400 font-medium">Hub</span>
+          </span>
+        </div>
+
+        <!-- Hover Tooltip -->
+        <div id="mapTooltip" class="pointer-events-none hidden absolute z-30 px-3 py-2 rounded-lg bg-slate-900/95 border border-slate-700 text-xs text-slate-100 shadow-xl max-w-xs"></div>
+
+        <!-- Airport Inspector Card -->
+        <div id="airportCard" class="hidden absolute top-3 right-3 z-20 w-80 rounded-xl border border-slate-700/80 bg-slate-900/95 backdrop-blur p-3.5 shadow-2xl">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span id="acCode" class="font-mono font-bold text-sm px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">HKG</span>
+                <span id="acCountry" class="text-[11px] text-slate-400">HK</span>
+              </div>
+              <h3 id="acName" class="font-semibold text-sm mt-1">Hong Kong Intl</h3>
+              <p id="acCity" class="text-xs text-slate-400">Hong Kong</p>
+            </div>
+            <button id="btnCloseAirportCard" class="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between text-xs">
+            <span class="text-slate-400">Routes flown</span>
+            <span id="acCount" class="font-mono font-semibold text-sky-400">0</span>
+          </div>
+          <div id="acRoutes" class="mt-2 space-y-1 max-h-36 overflow-y-auto scrollbar-thin text-xs"></div>
+          <button id="btnFlyFromHere" class="mt-3 w-full py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-medium text-xs transition">
+            + Add Flight from <span id="acFlyCode">HKG</span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Sidebar: Flight Log & Filters -->
+    <aside id="sidebar" class="w-80 xl:w-96 shrink-0 border-l border-slate-800/80 bg-slate-900/95 flex flex-col z-20 transition-all duration-200 hidden lg:flex absolute lg:static inset-y-0 right-0 shadow-2xl lg:shadow-none">
+      <div class="p-3 border-b border-slate-800/80 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="font-semibold text-sm flex items-center gap-1.5">
+            <i data-lucide="list" class="w-4 h-4 text-sky-400"></i>
+            Flight Log
+          </h2>
+          <div class="flex items-center gap-1">
+            <button id="btnImportExport" title="Import / Export JSON or CSV" class="px-2 py-1 rounded text-[11px] font-medium border border-slate-700 hover:bg-slate-800 text-slate-300 transition">
+              Import / Export
+            </button>
+            <button id="btnCloseSidebarMobile" class="lg:hidden p-1 rounded hover:bg-slate-800 text-slate-400">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Filters -->
+        <div class="relative">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+          <input id="searchFlights" type="text" placeholder="Search airport, airline, notes..." class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 focus:border-sky-500 focus:outline-none text-xs text-slate-100 placeholder-slate-500" />
+        </div>
+
+        <div>
+          <select id="filterHaul" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 text-xs text-slate-200 focus:border-sky-500 focus:outline-none">
+            <option value="all">All Distances</option>
+            <option value="short">Short (&lt;1,500 km)</option>
+            <option value="medium">Medium (1.5k–4k km)</option>
+            <option value="long">Long (&gt;4,000 km)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 text-[11px]">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
+            <span id="fileSyncStatus" class="text-slate-300 truncate">Browser storage</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnLinkLocalFile" title="Link a local JSON file for direct auto-save" class="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-medium transition">
+              Link File
+            </button>
+            <button id="btnSaveLocalJson" title="Download routes.local.json" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-medium transition">
+              Save .json
+            </button>
+          </div>
+        </div>
+
+        <div id="sampleBanner" class="hidden items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-300">
+          <span>Showing sample starter routes</span>
+          <button id="btnClearSamples" class="underline hover:text-amber-200 font-medium shrink-0">Clear samples</button>
+        </div>
+      </div>
+
+      <!-- Flight List -->
+      <div id="flightList" class="flex-1 overflow-y-auto scrollbar-thin p-2.5 space-y-2"></div>
+    </aside>
+  </div>
+
+  <!-- Add Flight Modal -->
+  <div id="addFlightModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-700/80 bg-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="font-semibold text-base flex items-center gap-2">
+            <i data-lucide="plane-takeoff" class="w-4 h-4 text-sky-400"></i>
+            Add Route Flown
+          </h3>
+          <div id="iataStatusBadge" class="text-[11px] text-slate-400 mt-0.5">Loading IATA airport directory...</div>
+        </div>
+        <button id="btnCloseAddModal" class="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="addFlightForm" class="p-5 space-y-4 overflow-y-auto scrollbar-thin text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Origin Type-and-Search Combobox -->
+          <div class="relative">
+            <label class="block text-xs font-medium text-slate-400 mb-1">Origin Airport (Type IATA or Name)</label>
+            <input id="inputFromSearch" type="text" autocomplete="off" placeholder="e.g. HKG, Hong Kong, Narita..." class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 focus:border-sky-500 focus:outline-none text-xs text-slate-100 placeholder-slate-500" />
+            <input id="inputFrom" type="hidden" />
+            <div id="fromDropdown" class="hidden absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto scrollbar-thin rounded-xl border border-slate-700 bg-slate-950 shadow-2xl z-30 divide-y divide-slate-800/70"></div>
+          </div>
+
+          <!-- Destination Type-and-Search Combobox -->
+          <div class="relative">
+            <label class="block text-xs font-medium text-slate-400 mb-1">Destination Airport (Type IATA or Name)</label>
+            <input id="inputToSearch" type="text" autocomplete="off" placeholder="e.g. KIX, Osaka, Heathrow..." class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 focus:border-sky-500 focus:outline-none text-xs text-slate-100 placeholder-slate-500" />
+            <input id="inputTo" type="hidden" />
+            <div id="toDropdown" class="hidden absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto scrollbar-thin rounded-xl border border-slate-700 bg-slate-950 shadow-2xl z-30 divide-y divide-slate-800/70"></div>
+          </div>
+        </div>
+
+        <!-- Custom Airport Collapsible -->
+        <div class="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
+          <button type="button" id="btnToggleCustomAirport" class="w-full flex items-center justify-between text-xs font-medium text-sky-400 hover:text-sky-300">
+            <span>+ Need a custom/private airfield? Add manually</span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+          </button>
+          <div id="customAirportFields" class="hidden mt-3 pt-3 border-t border-slate-800 space-y-2.5">
+            <div class="grid grid-cols-3 gap-2">
+              <input id="caCode" type="text" maxlength="4" placeholder="IATA (e.g. HIJ)" class="px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs uppercase font-mono" />
+              <input id="caCity" type="text" placeholder="City" class="px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs" />
+              <input id="caCountry" type="text" maxlength="2" placeholder="ISO2 (e.g. JP)" class="px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs uppercase" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="caLat" type="number" step="any" placeholder="Latitude (e.g. 34.436)" class="px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs font-mono" />
+              <input id="caLng" type="number" step="any" placeholder="Longitude (e.g. 132.919)" class="px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-xs font-mono" />
+            </div>
+            <button type="button" id="btnSaveCustomAirport" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-medium border border-slate-700">
+              Save Custom Airport
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Notes / Aircraft (Optional)</label>
+          <input id="inputNotes" type="text" placeholder="e.g. A320neo, window seat 12A" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 focus:border-sky-500 focus:outline-none text-xs text-slate-100" />
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input id="inputRoundTrip" type="checkbox" class="rounded border-slate-600 bg-slate-950 text-sky-500 focus:ring-sky-500" />
+          <span>Also add return flight (round-trip)</span>
+        </label>
+
+        <div id="addFormError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/25 px-3 py-2 rounded-lg"></div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" id="btnCancelAddModal" class="px-4 py-2 rounded-lg border border-slate-700 hover:bg-slate-800 text-xs font-medium">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition">Save Flight</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Embed & Integration Studio Modal -->
+  <div id="embedModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="w-full max-w-3xl rounded-2xl border border-slate-700/80 bg-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="font-semibold text-base flex items-center gap-2">
+            <i data-lucide="code-2" class="w-4 h-4 text-indigo-400"></i>
+            Embed Into Another Website
+          </h3>
+          <p class="text-xs text-slate-400 mt-0.5">Configure your interactive widget, preview it live, or copy the embed snippet.</p>
+        </div>
+        <button id="btnCloseEmbedModal" class="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto scrollbar-thin space-y-5 text-xs">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1 font-medium">Widget Theme</label>
+            <select id="embTheme" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-slate-100">
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-medium">Default View</label>
+            <select id="embProj" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-slate-100">
+              <option value="naturalEarth1">Flat World</option>
+              <option value="orthographic">3D Globe</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-medium">Height (px)</label>
+            <input id="embHeight" type="number" value="520" min="300" max="1000" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-slate-100 font-mono" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1 font-medium">Hosted URL</label>
+            <input id="embBaseUrl" type="text" placeholder="https://yoursite.com/flight-routes.html" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-slate-100 font-mono" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-4 pt-1">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="embTags" type="checkbox" checked class="rounded border-slate-600 bg-slate-950 text-indigo-500" />
+            <span>Show Airport Tags</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="embStats" type="checkbox" checked class="rounded border-slate-600 bg-slate-950 text-indigo-500" />
+            <span>Show Stats Bar</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="embAllowAdd" type="checkbox" checked class="rounded border-slate-600 bg-slate-950 text-indigo-500" />
+            <span>Allow Visitors to Add Flights</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input id="embIncludeData" type="checkbox" checked class="rounded border-slate-600 bg-slate-950 text-indigo-500" />
+            <span>Bundle Current Flights in URL</span>
+          </label>
+        </div>
+
+        <div class="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div>
+            <div class="font-semibold text-indigo-200">Test Interactive Embed Mode Right Here</div>
+            <div class="text-slate-300 text-[11px] mt-0.5">Switch this viewport into the exact borderless widget mode that appears inside another website.</div>
+          </div>
+          <button id="btnPreviewEmbedLive" class="shrink-0 px-3.5 py-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-xs transition inline-flex items-center gap-1.5">
+            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+            Preview Embed Mode
+          </button>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-semibold text-slate-200">1. HTML &lt;iframe&gt; Embed Snippet</span>
+            <button data-copy="embCodeIframe" class="copy-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-400 font-medium">Copy HTML</button>
+          </div>
+          <pre id="embCodeIframe" class="p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[11px] text-slate-300 overflow-x-auto whitespace-pre-wrap break-all"></pre>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-semibold text-slate-200">2. Interactive JS Sync (postMessage API)</span>
+            <button data-copy="embCodeJs" class="copy-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-400 font-medium">Copy JS</button>
+          </div>
+          <pre id="embCodeJs" class="p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[11px] text-emerald-300/90 overflow-x-auto whitespace-pre"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import / Export Modal -->
+  <div id="ioModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-700/80 bg-slate-900 shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="font-semibold text-sm flex items-center gap-2">
+          <i data-lucide="database" class="w-4 h-4 text-sky-400"></i>
+          Import &amp; Export Flights
+        </h3>
+        <button id="btnCloseIoModal" class="p-1 rounded-lg hover:bg-slate-800 text-slate-400">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div class="flex gap-2">
+          <button id="btnExportJson" class="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-medium text-sky-300">Download JSON</button>
+          <button id="btnExportCsv" class="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-medium text-emerald-300">Download CSV</button>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1.5 font-medium">Paste JSON array or CSV (from,to,date,airline,flightNo)</label>
+          <textarea id="ioTextarea" rows="5" placeholder='[{"from":"HKG","to":"NRT","date":"2026-10-12","airline":"Peach Aviation","flightNo":"MM62"}]' class="w-full p-2.5 rounded-lg bg-slate-950 border border-slate-700 font-mono text-[11px] text-slate-200 focus:border-sky-500 focus:outline-none"></textarea>
+        </div>
+        <div id="ioStatus" class="hidden text-xs px-3 py-2 rounded-lg"></div>
+        <div class="flex justify-end gap-2">
+          <button id="btnImportData" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold">Import Flights</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-full bg-slate-800 border border-slate-600 text-xs font-medium text-slate-100 shadow-xl"></div>
+
+  <script>
+    // =========================================================================
+    // 1. VERIFIED BUILT-IN IATA HUBS + LIVE FULL IATA DIRECTORY LOADER
+    // =========================================================================
+    const BUILTIN_AIRPORTS = {
+      HKG: { code: 'HKG', name: 'Hong Kong International', city: 'Hong Kong', country: 'HK', lat: 22.3089, lng: 113.9150 },
+      NRT: { code: 'NRT', name: 'Narita International', city: 'Tokyo', country: 'JP', lat: 35.7686, lng: 140.3887 },
+      HND: { code: 'HND', name: 'Tokyo Haneda', city: 'Tokyo', country: 'JP', lat: 35.5497, lng: 139.7870 },
+      KIX: { code: 'KIX', name: 'Kansai International', city: 'Osaka', country: 'JP', lat: 34.4272, lng: 135.2440 },
+      TPE: { code: 'TPE', name: 'Taiwan Taoyuan Intl', city: 'Taipei', country: 'TW', lat: 25.0777, lng: 121.2330 },
+      ICN: { code: 'ICN', name: 'Incheon International', city: 'Seoul', country: 'KR', lat: 37.4690, lng: 126.4500 },
+      BKK: { code: 'BKK', name: 'Suvarnabhumi Airport', city: 'Bangkok', country: 'TH', lat: 13.6810, lng: 100.7480 },
+      SIN: { code: 'SIN', name: 'Singapore Changi', city: 'Singapore', country: 'SG', lat: 1.3500, lng: 103.9870 },
+      PVG: { code: 'PVG', name: 'Shanghai Pudong Intl', city: 'Shanghai', country: 'CN', lat: 31.1433, lng: 121.8053 },
+      PEK: { code: 'PEK', name: 'Beijing Capital Intl', city: 'Beijing', country: 'CN', lat: 40.0785, lng: 116.5871 },
+      DXB: { code: 'DXB', name: 'Dubai International', city: 'Dubai', country: 'AE', lat: 25.2528, lng: 55.3644 },
+      LHR: { code: 'LHR', name: 'London Heathrow', city: 'London', country: 'GB', lat: 51.4707, lng: -0.4599 },
+      CDG: { code: 'CDG', name: 'Paris Charles de Gaulle', city: 'Paris', country: 'FR', lat: 49.0078, lng: 2.5550 },
+      JFK: { code: 'JFK', name: 'John F. Kennedy Intl', city: 'New York', country: 'US', lat: 40.6397, lng: -73.7789 },
+      LAX: { code: 'LAX', name: 'Los Angeles Intl', city: 'Los Angeles', country: 'US', lat: 34.0522, lng: -118.2437 },
+      SFO: { code: 'SFO', name: 'San Francisco Intl', city: 'San Francisco', country: 'US', lat: 37.7749, lng: -122.4194 },
+      SYD: { code: 'SYD', name: 'Sydney Kingsford Smith', city: 'Sydney', country: 'AU', lat: -33.8675, lng: 151.2070 },
+      MEL: { code: 'MEL', name: 'Melbourne Tullamarine', city: 'Melbourne', country: 'AU', lat: -37.6733, lng: 144.8430 },
+    };
+
+    // ISO 3166-1 alpha-2 -> world-atlas ISO numeric IDs (for country frequency blue shading)
+    const ISO2_TO_NUM = {
+      AF:'004', AL:'008', DZ:'012', AO:'024', AR:'032', AM:'051', AU:'036', AT:'040', AZ:'031',
+      BS:'044', BH:'048', BD:'050', BY:'112', BE:'056', BZ:'084', BJ:'204', BT:'064', BO:'068',
+      BA:'070', BW:'072', BR:'076', BN:'096', BG:'100', BF:'854', BI:'108', KH:'116', CM:'120',
+      CA:'124', CF:'140', TD:'148', CL:'152', CN:'156', CO:'170', CG:'178', CD:'180', CR:'188',
+      CI:'384', HR:'191', CU:'192', CY:'196', CZ:'203', DK:'208', DJ:'262', DO:'214', EC:'218',
+      EG:'818', SV:'222', GQ:'226', ER:'232', EE:'233', ET:'231', FJ:'242', FI:'246', FR:'250',
+      GA:'266', GM:'270', GE:'268', DE:'276', GH:'288', GR:'300', GL:'304', GT:'320', GN:'324',
+      GW:'624', GY:'328', HT:'332', HN:'340', HK:'344', HU:'348', IS:'352', IN:'356', ID:'360',
+      IR:'364', IQ:'368', IE:'372', IL:'376', IT:'380', JM:'388', JP:'392', JO:'400', KZ:'398',
+      KE:'404', KP:'408', KR:'410', KW:'414', KG:'417', LA:'418', LV:'428', LB:'422', LS:'426',
+      LR:'430', LY:'434', LT:'440', LU:'442', MO:'446', MK:'807', MG:'450', MW:'454', MY:'458',
+      ML:'466', MR:'478', MX:'484', MD:'498', MN:'496', ME:'499', MA:'504', MZ:'508', MM:'104',
+      NA:'516', NP:'524', NL:'528', NC:'540', NZ:'554', NI:'558', NE:'562', NG:'566', NO:'578',
+      OM:'512', PK:'586', PA:'591', PG:'598', PY:'600', PE:'604', PH:'608', PL:'616', PT:'620',
+      PR:'630', QA:'634', RO:'642', RU:'643', RW:'646', SA:'682', SN:'686', RS:'688', SL:'694',
+      SG:'702', SK:'703', SI:'705', SB:'090', SO:'706', ZA:'710', SS:'728', ES:'724', LK:'144',
+      SD:'729', SR:'740', SZ:'748', SE:'752', CH:'756', SY:'760', TW:'158', TJ:'762', TZ:'834',
+      TH:'764', TL:'626', TG:'768', TT:'780', TN:'788', TR:'792', TM:'795', UG:'800', UA:'804',
+      AE:'784', GB:'826', US:'840', UY:'858', UZ:'860', VE:'862', VN:'704', YE:'887', ZM:'894',
+      ZW:'716',
+    };
+
+    const SAMPLE_FLIGHTS = [
+      { id: 'smp-1', from: 'HKG', to: 'NRT', date: '2025-04-12', airline: 'Cathay Pacific', flightNo: 'CX504', notes: 'Sample route', isSample: true },
+      { id: 'smp-2', from: 'NRT', to: 'KIX', date: '2025-04-18', airline: 'Peach Aviation', flightNo: 'MM314', notes: 'Sample route', isSample: true },
+      { id: 'smp-3', from: 'HKG', to: 'BKK', date: '2025-08-05', airline: 'Thai Airways', flightNo: 'TG601', notes: 'Sample route', isSample: true },
+      { id: 'smp-4', from: 'BKK', to: 'SIN', date: '2025-08-10', airline: 'Singapore Airlines', flightNo: 'SQ707', notes: 'Sample route', isSample: true },
+      { id: 'smp-5', from: 'SIN', to: 'LHR', date: '2026-02-14', airline: 'Singapore Airlines', flightNo: 'SQ322', notes: 'Sample route', isSample: true },
+      { id: 'smp-6', from: 'LHR', to: 'JFK', date: '2026-02-20', airline: 'British Airways', flightNo: 'BA117', notes: 'Sample route', isSample: true },
+    ];
+
+    // =========================================================================
+    // 2. STATE & PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = 'skytrace_flight_routes_v1';
+    const state = {
+      flights: [],
+      iataDirectory: { ...BUILTIN_AIRPORTS },
+      customAirports: {},
+      iataLoadedCount: Object.keys(BUILTIN_AIRPORTS).length,
+      worldData: null,
+      ui: {
+        projection: 'naturalEarth1',
+        theme: 'dark',
+        showTags: true,
+        showPlanes: true,
+        showStats: true,
+        allowEmbedAdd: true,
+        embedMode: false,
+        embedPreview: false,
+        filterYear: 'all',
+        filterHaul: 'all',
+        searchQuery: '',
+        mapPickMode: false,
+        mapPickOrigin: null,
+        selectedAirport: null,
+      },
+      globeRotate: [-105, -20],
+      globeScale: null,
+      currentZoom: d3.zoomIdentity,
+      linkedFileHandle: null,
+      hasUrlData: false,
+    };
+
+    function getAllAirports() {
+      return { ...state.iataDirectory, ...state.customAirports };
+    }
+
+    function loadFullIataDirectory() {
+      const badge = document.getElementById('iataStatusBadge');
+      fetch('https://cdn.jsdelivr.net/gh/mwgg/Airports@v2.2.0-2026.07/airports.json')
+        .then(r => r.json())
+        .then(data => {
+          let added = 0;
+          Object.values(data).forEach(ap => {
+            if (ap && ap.iata && /^[A-Z]{3}$/.test(ap.iata) && typeof ap.lat === 'number' && typeof ap.lon === 'number') {
+              if (!state.iataDirectory[ap.iata]) {
+                state.iataDirectory[ap.iata] = {
+                  code: ap.iata,
+                  name: ap.name || ap.iata,
+                  city: ap.city || ap.iata,
+                  country: ap.country || 'XX',
+                  lat: ap.lat,
+                  lng: ap.lon,
+                };
+                added++;
+              }
+            }
+          });
+          state.iataLoadedCount = Object.keys(state.iataDirectory).length;
+          if (badge) badge.textContent = `IATA Directory: ${state.iataLoadedCount.toLocaleString()} airports active`;
+          refreshAll();
+        })
+        .catch(() => {
+          if (badge) badge.textContent = `IATA Directory: ${state.iataLoadedCount} built-in hubs (offline)`;
+        });
+    }
+
+    function haversineKm(a, b) {
+      if (!a || !b) return 0;
+      const R = 6371;
+      const dLat = (b.lat - a.lat) * Math.PI / 180;
+      const dLon = (b.lng - a.lng) * Math.PI / 180;
+      const lat1 = a.lat * Math.PI / 180;
+      const lat2 = b.lat * Math.PI / 180;
+      const x = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+      return Math.round(2 * R * Math.asin(Math.sqrt(x)));
+    }
+
+    function getHaulType(km) {
+      if (km < 1500) return 'short';
+      if (km <= 4000) return 'medium';
+      return 'long';
+    }
+
+    function getHaulColor(km) {
+      if (km < 1500) return '#34d399';
+      if (km <= 4000) return '#c084fc';
+      return '#fbbf24';
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          flights: state.flights,
+          customAirports: state.customAirports,
+          theme: state.ui.theme,
+        }));
+      } catch (_) {}
+      writeLinkedFile();
+    }
+
+    async function writeLinkedFile() {
+      if (!state.linkedFileHandle) return;
+      try {
+        const writable = await state.linkedFileHandle.createWritable();
+        await writable.write(JSON.stringify(state.flights, null, 2));
+        await writable.close();
+      } catch (err) {
+        document.getElementById('fileSyncStatus').textContent = 'Sync paused (re-link file)';
+      }
+    }
+
+    async function linkLocalFile() {
+      if (!window.showOpenFilePicker) {
+        downloadFile('routes.local.json', JSON.stringify(state.flights, null, 2), 'application/json');
+        showToast('Direct file sync requires Chrome/Edge — downloaded routes.local.json');
+        return;
+      }
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          types: [{ description: 'JSON Route File', accept: { 'application/json': ['.json'] } }],
+          multiple: false,
+        });
+        state.linkedFileHandle = handle;
+        const file = await handle.getFile();
+        const text = (await file.text()).trim();
+        if (text) {
+          const parsed = JSON.parse(text);
+          if (Array.isArray(parsed)) {
+            state.flights = parsed.map((f, i) => ({
+              id: f.id || `loc-${Date.now()}-${i}`,
+              from: String(f.from || '').toUpperCase(),
+              to: String(f.to || '').toUpperCase(),
+              notes: f.notes || '',
+              isSample: false,
+            }));
+          }
+        } else {
+          await writeLinkedFile();
+        }
+        document.getElementById('fileSyncStatus').textContent = `Synced: ${handle.name}`;
+        refreshAll();
+        showToast(`Linked ${handle.name} for auto-save`);
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          showToast('Could not link file: ' + err.message);
+        }
+      }
+    }
+
+    function loadRoutesLocalJson() {
+      if (state.hasUrlData) return;
+      fetch('./routes.local.json', { cache: 'no-store' })
+        .then(r => {
+          if (!r.ok) throw new Error('not found');
+          return r.json();
+        })
+        .then(data => {
+          if (Array.isArray(data) && data.length > 0) {
+            state.flights = data.map((f, i) => ({
+              id: f.id || `local-${Date.now()}-${i}`,
+              from: String(f.from || '').toUpperCase(),
+              to: String(f.to || '').toUpperCase(),
+              notes: f.notes || '',
+              isSample: false,
+            }));
+            const el = document.getElementById('fileSyncStatus');
+            if (el) el.textContent = 'Loaded routes.local.json';
+            refreshAll();
+          }
+        })
+        .catch(() => {});
+    }
+
+    function loadInitialState() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('embed') === '1') state.ui.embedMode = true;
+      if (params.get('theme') === 'light') state.ui.theme = 'light';
+      if (params.get('theme') === 'dark') state.ui.theme = 'dark';
+      if (['naturalEarth1', 'orthographic'].includes(params.get('proj'))) {
+        state.ui.projection = params.get('proj');
+      }
+      if (params.get('tags') === '0') state.ui.showTags = false;
+      if (params.get('stats') === '0') state.ui.showStats = false;
+      if (params.get('readonly') === '1') state.ui.allowEmbedAdd = false;
+
+      let loadedFromUrl = false;
+      const dataParam = params.get('data');
+      if (dataParam) {
+        try {
+          const decoded = JSON.parse(decodeURIComponent(escape(atob(dataParam))));
+          if (Array.isArray(decoded)) {
+            state.flights = decoded;
+            loadedFromUrl = true;
+            state.hasUrlData = true;
+          }
+        } catch (_) {}
+      }
+
+      if (!loadedFromUrl) {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.flights)) state.flights = parsed.flights;
+            if (parsed.customAirports) state.customAirports = parsed.customAirports;
+            if (!params.get('theme') && parsed.theme) state.ui.theme = parsed.theme;
+          }
+        } catch (_) {}
+      }
+
+      if (state.flights.length === 0 && !loadedFromUrl) {
+        state.flights = SAMPLE_FLIGHTS.map(f => ({ ...f }));
+      }
+    }
+
+    // =========================================================================
+    // 3. FILTERING, ROUTE AGGREGATION & STATS
+    // =========================================================================
+    function getFilteredFlights() {
+      const airports = getAllAirports();
+      const q = state.ui.searchQuery.trim().toLowerCase();
+      return state.flights.filter((f) => {
+        const a1 = airports[f.from], a2 = airports[f.to];
+        const km = haversineKm(a1, a2);
+        if (state.ui.filterHaul !== 'all' && getHaulType(km) !== state.ui.filterHaul) return false;
+        if (q) {
+          const hay = [
+            f.from, f.to, f.airline, f.flightNo, f.notes,
+            a1?.city, a1?.name, a2?.city, a2?.name
+          ].filter(Boolean).join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function computeRouteData(filtered) {
+      const airports = getAllAirports();
+      const routeMap = new Map();
+      filtered.forEach(f => {
+        const a1 = airports[f.from], a2 = airports[f.to];
+        if (!a1 || !a2) return;
+        const pairKey = [f.from, f.to].sort().join('-');
+        if (!routeMap.has(pairKey)) {
+          const km = haversineKm(a1, a2);
+          routeMap.set(pairKey, {
+            key: pairKey,
+            from: a1,
+            to: a2,
+            km,
+            color: getHaulColor(km),
+            flights: [],
+          });
+        }
+        routeMap.get(pairKey).flights.push(f);
+      });
+      return Array.from(routeMap.values());
+    }
+
+    function computeCountryRouteCounts(routes) {
+      // Count number of unique routes flown touching each country (by ISO numeric ID)
+      const countsByNum = new Map();
+      routes.forEach(r => {
+        const c1 = r.from.country;
+        const c2 = r.to.country;
+        const n1 = ISO2_TO_NUM[c1];
+        const n2 = ISO2_TO_NUM[c2];
+        if (n1) countsByNum.set(n1, (countsByNum.get(n1) || 0) + 1);
+        if (n2 && n2 !== n1) countsByNum.set(n2, (countsByNum.get(n2) || 0) + 1);
+        // Also roll HK/MO into CN if 110m/50m groups them, or keep separate if separate polygon exists
+        if (c1 === 'HK' && !countsByNum.has('344')) countsByNum.set('344', 1);
+      });
+      return countsByNum;
+    }
+
+    function updateStatsAndFilters() {
+      const airports = getAllAirports();
+      const filtered = getFilteredFlights();
+      const routes = computeRouteData(filtered);
+      let totalKm = 0;
+      const visitedCodes = new Set();
+      const visitedCountries = new Set();
+
+      filtered.forEach(f => {
+        const a1 = airports[f.from], a2 = airports[f.to];
+        totalKm += haversineKm(a1, a2);
+        if (a1) { visitedCodes.add(a1.code); if (a1.country) visitedCountries.add(a1.country); }
+        if (a2) { visitedCodes.add(a2.code); if (a2.country) visitedCountries.add(a2.country); }
+      });
+
+      const totalHours = totalKm > 0 ? Math.round((totalKm / 820 + filtered.length * 0.45) * 10) / 10 : 0;
+
+      // Count unique routes flown (not total flights)
+      document.getElementById('statRoutes').textContent = routes.length;
+      document.getElementById('statDistance').textContent = totalKm.toLocaleString() + ' km';
+      document.getElementById('statHours').textContent = totalHours.toLocaleString() + ' hrs';
+      document.getElementById('statAirports').textContent = visitedCodes.size;
+      document.getElementById('statCountries').textContent = visitedCountries.size;
+      document.getElementById('embedStatsMini').textContent = `• ${routes.length} route${routes.length === 1 ? '' : 's'} • ${totalKm.toLocaleString()} km • ${visitedCodes.size} airports`;
+
+
+
+      const hasSamples = state.flights.some(f => f.isSample);
+      const sb = document.getElementById('sampleBanner');
+      sb.classList.toggle('hidden', !hasSamples);
+      sb.classList.toggle('flex', hasSamples);
+    }
+
+    // =========================================================================
+    // 4. D3 MAP RENDERING (With Blue Country Frequency Shading)
+    // =========================================================================
+    let svg, gOcean, gGraticule, gLand, gRoutes, gPlanes, gAirports, projection, pathGen, zoomBehavior;
+    let planeAnimFrame = null;
+    let activeArcData = [];
+
+    function initMap() {
+      svg = d3.select('#worldSvg');
+      svg.selectAll('*').remove();
+
+      const defs = svg.append('defs');
+      const glow = defs.append('filter').attr('id', 'arcGlow').attr('x', '-20%').attr('y', '-20%').attr('width', '140%').attr('height', '140%');
+      glow.append('feGaussianBlur').attr('stdDeviation', '2').attr('result', 'blur');
+      const merge = glow.append('feMerge');
+      merge.append('feMergeNode').attr('in', 'blur');
+      merge.append('feMergeNode').attr('in', 'SourceGraphic');
+
+      const mapRoot = svg.append('g').attr('class', 'map-root');
+      gOcean = mapRoot.append('g').attr('class', 'ocean-layer');
+      gGraticule = mapRoot.append('g').attr('class', 'graticule-layer');
+      gLand = mapRoot.append('g').attr('class', 'land-layer');
+      gRoutes = mapRoot.append('g').attr('class', 'routes-layer');
+      gPlanes = mapRoot.append('g').attr('class', 'planes-layer');
+      gAirports = mapRoot.append('g').attr('class', 'airports-layer');
+
+      zoomBehavior = d3.zoom()
+        .scaleExtent([0.8, 12])
+        .filter((event) => state.ui.projection !== 'orthographic' && !event.ctrlKey && !event.button)
+        .on('zoom', (event) => {
+          if (state.ui.projection === 'orthographic') return;
+          state.currentZoom = event.transform;
+          mapRoot.attr('transform', event.transform);
+          const k = event.transform.k;
+          gGraticule.selectAll('path').attr('stroke-width', 0.6 / k);
+          gLand.selectAll('path').attr('stroke-width', 0.6 / k);
+          gRoutes.selectAll('.route-arc')
+            .attr('d', d => buildRoutePath(d, k))
+            .attr('stroke-width', d => d.baseWidth / k);
+          gAirports.selectAll('.pulse-ring')
+            .attr('r', d => d.radius / k)
+            .attr('stroke-width', 1.2 / k);
+          gAirports.selectAll('.airport-dot')
+            .attr('r', d => d.radius / k)
+            .attr('stroke-width', 1.5 / k);
+          updateAirportTagLayout(k);
+        });
+
+      const dragGlobe = d3.drag()
+        .filter(() => state.ui.projection === 'orthographic')
+        .on('drag', (event) => {
+          if (state.ui.projection !== 'orthographic') return;
+          const k = 75 / projection.scale();
+          state.globeRotate[0] += event.dx * k;
+          state.globeRotate[1] = Math.max(-80, Math.min(80, state.globeRotate[1] - event.dy * k));
+          renderMapGeometry();
+        });
+
+      svg.call(zoomBehavior);
+      svg.call(dragGlobe);
+
+      svg.on('wheel.globe', (event) => {
+        if (state.ui.projection !== 'orthographic') return;
+        event.preventDefault();
+        const factor = event.deltaY < 0 ? 1.12 : 0.89;
+        const cur = state.globeScale || projection.scale();
+        state.globeScale = Math.max(120, Math.min(1800, cur * factor));
+        projection.scale(state.globeScale);
+        renderMapGeometry();
+      }, { passive: false });
+
+      fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json')
+        .then(r => r.json())
+        .then(world => {
+          state.worldData = topojson.feature(world, world.objects.countries);
+          document.getElementById('mapLoading').classList.add('hidden');
+          setupProjection();
+          renderMapGeometry();
+          startPlaneAnimation();
+        })
+        .catch(() => {
+          document.getElementById('mapLoading').classList.add('hidden');
+          state.worldData = { type: 'FeatureCollection', features: [] };
+          setupProjection();
+          renderMapGeometry();
+          startPlaneAnimation();
+          showToast('Atlas borders unavailable offline — showing routes & graticule');
+        });
+
+      const ro = new ResizeObserver(() => {
+        if (!state.worldData) return;
+        setupProjection();
+        renderMapGeometry();
+      });
+      ro.observe(document.getElementById('mapViewport'));
+    }
+
+    function setupProjection() {
+      const vp = document.getElementById('mapViewport');
+      const w = vp.clientWidth || 800;
+      const h = vp.clientHeight || 500;
+      svg.attr('viewBox', `0 0 ${w} ${h}`);
+
+      const mapRoot = svg.select('.map-root');
+      if (state.ui.projection === 'orthographic') {
+        mapRoot.attr('transform', null);
+        state.currentZoom = d3.zoomIdentity;
+        if (!state.globeScale) state.globeScale = Math.min(w, h) * 0.44;
+        projection = d3.geoOrthographic()
+          .scale(state.globeScale)
+          .translate([w / 2, h / 2])
+          .clipAngle(90)
+          .rotate(state.globeRotate);
+      } else {
+        projection = d3.geoNaturalEarth1().fitExtent([[16, 16], [w - 16, h - 16]], { type: 'Sphere' });
+      }
+      pathGen = d3.geoPath(projection);
+    }
+
+    function isPointVisible(lng, lat) {
+      if (state.ui.projection !== 'orthographic') return true;
+      const center = [-state.globeRotate[0], -state.globeRotate[1]];
+      return d3.geoDistance([lng, lat], center) < Math.PI / 2 - 0.02;
+    }
+
+    function getFlagUrl(iso2) {
+      if (!iso2 || iso2.length !== 2 || !/^[A-Za-z]{2}$/.test(iso2)) return '';
+      return `https://flagcdn.com/24x18/${iso2.toLowerCase()}.png`;
+    }
+    
+    function countryCodeToFlagHtml(iso2) {
+        const url = getFlagUrl(iso2);
+        if (!url) return '';
+        return `<img src="${url}" alt="${iso2.toUpperCase()}" class="inline-block w-4 h-3 object-cover rounded-[2px] align-middle mr-0.5" onerror="this.style.display='none'">`;
+    }
+    
+    function getAirportFreqColor(count, maxCount, isDark) {
+      if (!count || count <= 0) return '#94a3b8';
+      const ratio = maxCount <= 1 ? 0.5 : (count - 1) / (maxCount - 1);
+      return isDark
+        ? d3.interpolateRgbBasis(['#fde047', '#fb923c', '#f43f5e'])(ratio)
+        : d3.interpolateRgbBasis(['#f59e0b', '#ea580c', '#dc2626'])(ratio);
+    }
+
+    function buildRoutePath(d, k = 1) {
+      const steps = Math.min(240, Math.max(96, Math.round(96 * Math.sqrt(k))));
+      const interp = d3.geoInterpolate([d.from.lng, d.from.lat], [d.to.lng, d.to.lat]);
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        pts.push(interp(i / steps));
+      }
+      return pathGen({ type: 'LineString', coordinates: pts });
+    }
+
+    function getCountryBlueFill(count, maxCount, isDark) {
+      if (!count || count <= 0) return isDark ? '#162238' : '#f1f5f9';
+      const ratio = maxCount <= 1 ? 0.65 : count / maxCount;
+      if (isDark) {
+        // Shades of blue in dark mode: deep navy-blue -> vivid cobalt -> bright sky blue
+        return d3.interpolateRgbBasis(['#1e3a8a', '#2563eb', '#38bdf8'])(ratio);
+      } else {
+        // Shades of blue in light mode: soft ice blue -> royal blue -> deep navy
+        return d3.interpolateRgbBasis(['#93c5fd', '#2563eb', '#1e3a8a'])(ratio);
+      }
+    }
+
+    function renderMapGeometry() {
+      if (!state.worldData || !projection) return;
+      if (state.ui.projection === 'orthographic') {
+        projection.rotate(state.globeRotate);
+      }
+      const isDark = state.ui.theme === 'dark';
+      const k = state.ui.projection === 'orthographic' ? 1 : state.currentZoom.k;
+
+      const airports = getAllAirports();
+      const filtered = getFilteredFlights();
+      const routes = computeRouteData(filtered);
+      const countryCounts = computeCountryRouteCounts(routes);
+      const maxCountryCount = Math.max(1, ...Array.from(countryCounts.values()));
+
+      // Ocean
+      gOcean.selectAll('path').data([{ type: 'Sphere' }]).join('path')
+        .attr('d', pathGen)
+        .attr('fill', isDark ? '#071124' : '#e0f2fe')
+        .attr('stroke', isDark ? '#1e293b' : '#bae6fd')
+        .attr('stroke-width', 1.2);
+
+      // Graticule
+      gGraticule.selectAll('path').data([d3.geoGraticule10()]).join('path')
+        .attr('d', pathGen)
+        .attr('fill', 'none')
+        .attr('stroke', isDark ? 'rgba(51, 65, 85, 0.35)' : 'rgba(148, 163, 184, 0.3)')
+        .attr('stroke-width', 0.6 / k);
+
+      // Countries (shaded in blue based on route frequency)
+      gLand.selectAll('path')
+        .data(state.worldData.features)
+        .join('path')
+        .attr('class', 'country-path')
+        .attr('d', pathGen)
+        .attr('fill', d => {
+          const idStr = String(d.id || '').padStart(3, '0');
+          const count = countryCounts.get(idStr) || 0;
+          return getCountryBlueFill(count, maxCountryCount, isDark);
+        })
+        .attr('stroke', isDark ? '#273854' : '#cbd5e1')
+        .attr('stroke-width', 0.6 / k)
+        .on('mouseenter', (event, d) => {
+          const idStr = String(d.id || '').padStart(3, '0');
+          const count = countryCounts.get(idStr) || 0;
+          if (count > 0) {
+            showTooltip(event, `
+              <div class="font-semibold text-sky-400">${escapeHtml(d.properties?.name || 'Country')}</div>
+              <div class="text-slate-300 text-[11px] mt-0.5">${count} route${count === 1 ? '' : 's'} flown</div>
+            `);
+          }
+        })
+        .on('mousemove', (event, d) => {
+          const idStr = String(d.id || '').padStart(3, '0');
+          if ((countryCounts.get(idStr) || 0) > 0) moveTooltip(event);
+        })
+        .on('mouseleave', hideTooltip);
+
+      // Routes
+      activeArcData = routes.map(r => ({
+        ...r,
+        baseWidth: Math.min(4.2, 1.6 + (r.flights.length - 1) * 0.65),
+        geo: {
+          type: 'LineString',
+          coordinates: [[r.from.lng, r.from.lat], [r.to.lng, r.to.lat]],
+        },
+      }));
+
+      gRoutes.selectAll('.route-arc')
+        .data(activeArcData, d => d.key)
+        .join('path')
+        .attr('class', 'route-arc')
+        .attr('d', d => buildRoutePath(d, k))
+        .attr('stroke', d => d.color)
+        .attr('stroke-width', d => d.baseWidth / k)
+        .attr('stroke-opacity', 0.85)
+        .attr('filter', isDark ? 'url(#arcGlow)' : null)
+        .on('mouseenter', (event, d) => {
+          showTooltip(event, `
+            <div class="font-semibold text-sky-400">${d.from.code} ⇄ ${d.to.code}</div>
+            <div class="text-slate-300 mt-0.5">${escapeHtml(d.from.city)} — ${escapeHtml(d.to.city)}</div>
+            <div class="font-mono text-[11px] text-slate-400 mt-1">${d.km.toLocaleString()} km • ${d.flights.length} flight${d.flights.length > 1 ? 's' : ''}</div>
+          `);
+        })
+        .on('mousemove', moveTooltip)
+        .on('mouseleave', hideTooltip);
+
+      // Airports (count unique routes touching each airport)
+      const touched = new Map();
+      routes.forEach(r => {
+        touched.set(r.from.code, (touched.get(r.from.code) || 0) + 1);
+        if (r.to.code !== r.from.code) {
+          touched.set(r.to.code, (touched.get(r.to.code) || 0) + 1);
+        }
+      });
+
+      const maxAirportCount = Math.max(1, ...Array.from(touched.values()));
+      const pickPool = state.ui.mapPickMode ? Object.values(BUILTIN_AIRPORTS).concat(Object.values(state.customAirports)) : [];
+      const airportList = (state.ui.mapPickMode ? pickPool : Array.from(touched.keys()).map(c => airports[c]))
+        .filter(Boolean)
+        .map(a => {
+          const pt = projection([a.lng, a.lat]);
+          const cnt = touched.get(a.code) || 0;
+          return {
+            ...a,
+            pt,
+            visible: pt && isPointVisible(a.lng, a.lat),
+            count: cnt,
+            freqColor: getAirportFreqColor(cnt, maxAirportCount, isDark),
+            radius: cnt > 0 ? Math.min(6.8, 3.6 + cnt * 0.5) : 3.5,
+          };
+        })
+        .filter(a => a.visible);
+
+      const apGroups = gAirports.selectAll('.airport-group')
+        .data(airportList, d => d.code)
+        .join(enter => {
+          const g = enter.append('g').attr('class', 'airport-group');
+          g.append('circle').attr('class', 'pulse-ring').attr('fill', 'none').attr('stroke', '#38bdf8').attr('stroke-width', 1.2);
+          g.append('circle').attr('class', 'airport-dot');
+          const tag = g.append('g').attr('class', 'airport-tag');
+          tag.append('rect').attr('class', 'airport-tag-rect');
+          tag.append('image').attr('class', 'airport-tag-flag');
+          tag.append('text').attr('class', 'airport-tag-text');
+          return g;
+        });
+
+      apGroups
+        .attr('transform', d => `translate(${d.pt[0]}, ${d.pt[1]})`)
+        .on('click', (event, d) => {
+          event.stopPropagation();
+          handleAirportClick(d);
+        })
+        .on('mouseenter', (event, d) => {
+          showTooltip(event, `
+            <div class="font-mono font-bold text-sky-400">${d.code} <span class="font-sans font-normal text-slate-300">${escapeHtml(d.name)}</span></div>
+            <div class="text-slate-400 text-[11px]">${escapeHtml(d.city)}, ${escapeHtml(d.country)} • ${d.count} route${d.count === 1 ? '' : 's'}</div>
+          `);
+        })
+        .on('mousemove', moveTooltip)
+        .on('mouseleave', hideTooltip);
+
+      apGroups.select('.pulse-ring')
+        .attr('r', d => d.radius / k)
+        .attr('stroke', d => d.freqColor)
+        .attr('stroke-width', 1.2 / k)
+        .attr('display', d => d.count > 0 ? null : 'none');
+
+      apGroups.select('.airport-dot')
+        .attr('r', d => d.radius / k)
+        .attr('fill', d => d.code === state.ui.mapPickOrigin ? '#34d399' : d.freqColor)
+        .attr('stroke', isDark ? '#020617' : '#ffffff')
+        .attr('stroke-width', 1.5 / k);
+
+      apGroups.select('.airport-tag')
+        .attr('display', (state.ui.showTags || state.ui.mapPickMode) ? null : 'none');
+
+      apGroups.select('.airport-tag-rect')
+        .attr('x', 0)
+        .attr('y', 0)
+        .attr('width', 52)
+        .attr('height', 16)
+        .attr('fill', isDark ? 'rgba(15, 23, 42, 0.90)' : 'rgba(255, 255, 255, 0.94)')
+        .attr('stroke', d => d.count > 0 ? d.freqColor : 'rgba(148, 163, 184, 0.4)')
+        .attr('stroke-opacity', 0.75)
+        .attr('stroke-width', 1);
+      apGroups.select('.airport-tag-flag')
+        .attr('x', 4)
+              .attr('y', 3.5)
+              .attr('width', 12)
+              .attr('height', 9)
+              .attr('href', d => getFlagUrl(d.country))
+              .attr('display', d => getFlagUrl(d.country) ? null : 'none');
+      
+      apGroups.select('.airport-tag-text')
+        .attr('x', d => getFlagUrl(d.country) ? 34 : 26)
+        .attr('y', 11.5)
+        .attr('text-anchor', 'middle')
+        .attr('font-family', 'JetBrains Mono, monospace')
+        .attr('font-size', '9.5px')
+        .attr('font-weight', '600')
+        .attr('fill', isDark ? '#e2e8f0' : '#0f172a')
+        .text(d => d.code);
+
+      updateAirportTagLayout(k);
+    }
+
+    function updateAirportTagLayout(k) {
+      if (!state.ui.showTags && !state.ui.mapPickMode) return;
+      const vp = document.getElementById('mapViewport');
+      const vw = vp.clientWidth || 800;
+      const vh = vp.clientHeight || 500;
+      const t = state.ui.projection === 'orthographic' ? d3.zoomIdentity : state.currentZoom;
+      const invScale = 1 / k;
+      const tagW = 52;
+      const tagH = 16;
+
+      // Collect outgoing route unit vectors per airport in screen space
+      const routeAngles = new Map();
+      activeArcData.forEach(r => {
+        const p1 = projection([r.from.lng, r.from.lat]);
+        const p2 = projection([r.to.lng, r.to.lat]);
+        if (!p1 || !p2) return;
+        const dx = p2[0] - p1[0], dy = p2[1] - p1[1];
+        const a1 = Math.atan2(dy, dx);
+        const a2 = Math.atan2(-dy, -dx);
+        if (!routeAngles.has(r.from.code)) routeAngles.set(r.from.code, []);
+        if (!routeAngles.has(r.to.code)) routeAngles.set(r.to.code, []);
+        routeAngles.get(r.from.code).push(a1);
+        routeAngles.get(r.to.code).push(a2);
+      });
+
+      const placedBoxes = [];
+      const dotScreens = [];
+      gAirports.selectAll('.airport-group').each(d => {
+        if (!d || !d.pt) return;
+        dotScreens.push({ code: d.code, sx: t.applyX(d.pt[0]), sy: t.applyY(d.pt[1]) });
+      });
+
+      // Candidate offsets in screen pixels relative to dot center
+      const candidates = [
+        { ox: 9, oy: -8, ang: 0 },                    // Right
+        { ox: -tagW - 9, oy: -8, ang: Math.PI },      // Left
+        { ox: -tagW / 2, oy: -tagH - 9, ang: -Math.PI / 2 }, // Top
+        { ox: -tagW / 2, oy: 10, ang: Math.PI / 2 },  // Bottom
+        { ox: 8, oy: -tagH - 7, ang: -Math.PI / 4 },  // Top-Right
+        { ox: 8, oy: 8, ang: Math.PI / 4 },           // Bottom-Right
+        { ox: -tagW - 8, oy: -tagH - 7, ang: -3 * Math.PI / 4 }, // Top-Left
+        { ox: -tagW - 8, oy: 8, ang: 3 * Math.PI / 4 },          // Bottom-Left
+      ];
+
+      gAirports.selectAll('.airport-group').each(function(d) {
+        if (!d || !d.pt) return;
+        const sx = t.applyX(d.pt[0]);
+        const sy = t.applyY(d.pt[1]);
+        const angles = routeAngles.get(d.code) || [];
+
+        let best = candidates[0];
+        let bestScore = Infinity;
+
+        for (const c of candidates) {
+          const bx = sx + c.ox;
+          const by = sy + c.oy;
+          let score = 0;
+
+          // Viewport boundary penalty
+          if (bx < 6 || bx + tagW > vw - 6 || by < 36 || by + tagH > vh - 40) score += 5000;
+
+          // Overlap with already placed tags
+          for (const pb of placedBoxes) {
+            const ox = Math.max(0, Math.min(bx + tagW, pb.x + tagW) - Math.max(bx, pb.x));
+            const oy = Math.max(0, Math.min(by + tagH, pb.y + tagH) - Math.max(by, pb.y));
+            if (ox > 0 && oy > 0) score += ox * oy * 12;
+          }
+
+          // Overlap with other airport dots
+          for (const ds of dotScreens) {
+            if (ds.code === d.code) continue;
+            if (ds.sx >= bx - 5 && ds.sx <= bx + tagW + 5 && ds.sy >= by - 5 && ds.sy <= by + tagH + 5) {
+              score += 800;
+            }
+          }
+
+          // Penalty for pointing directly along an outgoing flight route
+          for (const ra of angles) {
+            let diff = Math.abs(c.ang - ra);
+            if (diff > Math.PI) diff = 2 * Math.PI - diff;
+            if (diff < 0.65) score += (0.65 - diff) * 350;
+          }
+
+          if (score < bestScore) {
+            bestScore = score;
+            best = c;
+          }
+        }
+
+        placedBoxes.push({ x: sx + best.ox, y: sy + best.oy });
+        d3.select(this).select('.airport-tag')
+          .attr('transform', `translate(${best.ox * invScale}, ${best.oy * invScale}) scale(${invScale})`);
+      });
+    }
+
+    function startPlaneAnimation() {
+      if (planeAnimFrame) cancelAnimationFrame(planeAnimFrame);
+      const planeSvgPath = 'M0,-6 L1.6,-1.5 L6,1 L6,2.5 L1.6,1.2 L1.6,4.5 L3,5.6 L3,6.8 L0,6 L-3,6.8 L-3,5.6 L-1.6,4.5 L-1.6,1.2 L-6,2.5 L-6,1 L-1.6,-1.5 Z';
+
+      function tick(now) {
+        if (state.ui.showPlanes && projection && activeArcData.length > 0) {
+          const k = state.ui.projection === 'orthographic' ? 1 : state.currentZoom.k;
+          const airports = getAllAirports();
+          const directionalLegs = [];
+          activeArcData.forEach((r, i) => {
+            const seenDir = new Set();
+            r.flights.forEach(f => {
+              const dk = `${f.from}-${f.to}`;
+              if (!seenDir.has(dk) && airports[f.from] && airports[f.to]) {
+                seenDir.add(dk);
+                directionalLegs.push({
+                  key: `${r.key}-${dk}`,
+                  from: airports[f.from],
+                  to: airports[f.to],
+                  color: r.color,
+                  idx: i,
+                  phase: seenDir.size === 2 ? 0.5 : 0,
+                });
+              }
+            });
+          });
+
+          const planeData = directionalLegs.map((leg) => {
+            const speed = 0.00018 + (leg.idx % 3) * 0.00004;
+            const t = ((now * speed) + leg.idx * 0.27 + leg.phase) % 1;
+            const interp = d3.geoInterpolate([leg.from.lng, leg.from.lat], [leg.to.lng, leg.to.lat]);
+            const pos = interp(t);
+            const posNext = interp(Math.min(1, t + 0.01));
+            const p1 = projection(pos);
+            const p2 = projection(posNext);
+            const vis = p1 && isPointVisible(pos[0], pos[1]);
+            let angle = 0;
+            if (p1 && p2) {
+              angle = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]) * 180 / Math.PI + 90;
+            }
+            return { key: leg.key, p1, angle, vis, color: leg.color };
+          }).filter(d => d.vis);
+
+          gPlanes.selectAll('path.plane-marker')
+            .data(planeData, d => d.key)
+            .join('path')
+            .attr('class', 'plane-marker pointer-events-none')
+            .attr('d', planeSvgPath)
+            .attr('fill', d => d.color)
+            .attr('transform', d => `translate(${d.p1[0]}, ${d.p1[1]}) rotate(${d.angle}) scale(${0.85 / k})`);
+        } else {
+          gPlanes.selectAll('path.plane-marker').remove();
+        }
+        planeAnimFrame = requestAnimationFrame(tick);
+      }
+      planeAnimFrame = requestAnimationFrame(tick);
+    }
+
+    // =========================================================================
+    // 5. TOOLTIP, INSPECTOR & MAP PICK MODE
+    // =========================================================================
+    function showTooltip(event, html) {
+      const tt = document.getElementById('mapTooltip');
+      tt.innerHTML = html;
+      tt.classList.remove('hidden');
+      moveTooltip(event);
+    }
+
+    function moveTooltip(event) {
+      const tt = document.getElementById('mapTooltip');
+      const vp = document.getElementById('mapViewport').getBoundingClientRect();
+      const x = Math.min(vp.width - 210, Math.max(8, event.clientX - vp.left + 12));
+      const y = Math.min(vp.height - 80, Math.max(8, event.clientY - vp.top + 12));
+      tt.style.left = x + 'px';
+      tt.style.top = y + 'px';
+    }
+
+    function hideTooltip() {
+      document.getElementById('mapTooltip').classList.add('hidden');
+    }
+
+    function handleAirportClick(airport) {
+      if (state.ui.mapPickMode) {
+        if (!state.ui.mapPickOrigin) {
+          state.ui.mapPickOrigin = airport.code;
+          document.getElementById('mapPickText').textContent = `Origin: ${airport.code} — Now click destination airport`;
+          renderMapGeometry();
+        } else if (state.ui.mapPickOrigin !== airport.code) {
+          const origin = state.ui.mapPickOrigin;
+          toggleMapPickMode(false);
+          openAddFlightModal(origin, airport.code);
+        }
+        return;
+      }
+
+      const card = document.getElementById('airportCard');
+      document.getElementById('acCode').textContent = airport.code;
+      document.getElementById('acCountry').textContent = airport.country;
+      document.getElementById('acName').textContent = airport.name;
+      document.getElementById('acCity').textContent = airport.city;
+      document.getElementById('acFlyCode').textContent = airport.code;
+
+      const matchingRoutes = computeRouteData(getFilteredFlights()).filter(r => r.from.code === airport.code || r.to.code === airport.code);
+      document.getElementById('acCount').textContent = matchingRoutes.length;
+      const list = document.getElementById('acRoutes');
+      list.innerHTML = matchingRoutes.length === 0
+        ? '<div class="text-slate-500">No routes in current filter</div>'
+        : matchingRoutes.map(r => {
+            const dirs = [];
+            const seenDir = new Set();
+            r.flights.forEach(f => {
+              const dk = `${f.from}-${f.to}`;
+              if (!seenDir.has(dk)) {
+                seenDir.add(dk);
+                dirs.push({ from: f.from, to: f.to });
+              }
+            });
+            if (dirs.length === 2) {
+              return `
+                <div class="grid grid-cols-2 gap-1.5">
+                  ${dirs.map(d => `
+                    <div class="flex items-center justify-between px-2 py-1 rounded bg-slate-950/60 border border-slate-800 gap-1">
+                      <span class="font-mono font-semibold text-sky-300 text-[11px]">${d.from} - ${d.to}</span>
+                      <span class="font-mono text-slate-400 text-[10px]">${r.km.toLocaleString()} km</span>
+                    </div>
+                  `).join('')}
+                </div>`;
+            }
+            const d = dirs[0] || { from: r.from.code, to: r.to.code };
+            return `
+              <div class="flex items-center justify-between px-2 py-1 rounded bg-slate-950/60 border border-slate-800">
+                <span class="font-mono font-semibold text-sky-300">${d.from} - ${d.to}</span>
+                <span class="font-mono text-slate-400 text-[11px]">${r.km.toLocaleString()} km</span>
+              </div>`;
+          }).join('');
+
+      state.ui.selectedAirport = airport.code;
+      card.classList.remove('hidden');
+    }
+
+    function toggleMapPickMode(force) {
+      state.ui.mapPickMode = typeof force === 'boolean' ? force : !state.ui.mapPickMode;
+      state.ui.mapPickOrigin = null;
+      const banner = document.getElementById('mapPickBanner');
+      banner.classList.toggle('hidden', !state.ui.mapPickMode);
+      document.getElementById('mapPickText').textContent = 'Click an origin airport on the map';
+      renderMapGeometry();
+    }
+
+    // =========================================================================
+    // 6. FLIGHT LIST SIDEBAR & TYPE-AND-SEARCH AIRPORT COMBOBOX
+    // =========================================================================
+    function renderFlightList() {
+      const container = document.getElementById('flightList');
+      const airports = getAllAirports();
+      const filtered = getFilteredFlights();
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 px-4 text-slate-400 text-xs space-y-2">
+            <p class="font-medium text-slate-300">No flights match your filter</p>
+            <p>Click <strong>Add Flight</strong> or use <strong>Pick on Map</strong> to log a route.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.slice().reverse().map(f => {
+        const a1 = airports[f.from], a2 = airports[f.to];
+        const km = haversineKm(a1, a2);
+        const color = getHaulColor(km);
+        const hrsTotal = km > 0 ? (km / 820 + 0.45) : 0;
+        const hrs = Math.floor(hrsTotal);
+        const mins = Math.round((hrsTotal - hrs) * 60);
+        const estTime = km > 0 ? `${hrs}h ${String(mins).padStart(2, '0')}m` : '—';
+        return `
+          <div class="group rounded-xl border border-slate-800/90 bg-slate-950/60 hover:border-slate-700 p-3 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 font-mono font-bold text-sm">
+                <span class="text-sky-400">${f.from}</span>
+                <span class="text-slate-500 text-xs">→</span>
+                <span class="text-sky-400">${f.to}</span>
+              </div>
+              <button data-delete-id="${f.id}" title="Delete route" class="opacity-60 group-hover:opacity-100 p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <div class="text-[11px] text-slate-400 mt-1">
+              ${countryCodeToFlagHtml(a1?.country)} ${escapeHtml(a1?.country || '')} → ${countryCodeToFlagHtml(a2?.country)} ${escapeHtml(a2?.country || '')}
+            </div>
+            <div class="mt-1.5 pt-1.5 border-t border-slate-800/70 flex items-center justify-between text-[11px] font-mono">
+              <span style="color:${color}">${km.toLocaleString()} km</span>
+              <span class="text-slate-400">~${estTime}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    function refreshAll() {
+      updateStatsAndFilters();
+      renderFlightList();
+      renderMapGeometry();
+      saveState();
+      notifyParent('FLIGHT_ROUTES_UPDATED', { count: state.flights.length });
+    }
+
+    function searchAirports(query) {
+      const q = (query || '').trim().toLowerCase();
+      const all = Object.values(getAllAirports());
+      if (!q) {
+        return Object.values(BUILTIN_AIRPORTS).slice(0, 12);
+      }
+      const exactCode = [];
+      const prefixCode = [];
+      const textMatch = [];
+      for (const a of all) {
+        const codeL = a.code.toLowerCase();
+        if (codeL === q) exactCode.push(a);
+        else if (codeL.startsWith(q)) prefixCode.push(a);
+        else if (
+          (a.city && a.city.toLowerCase().includes(q)) ||
+          (a.name && a.name.toLowerCase().includes(q)) ||
+          (a.country && a.country.toLowerCase() === q)
+        ) {
+          textMatch.push(a);
+        }
+        if (exactCode.length + prefixCode.length + textMatch.length >= 40) break;
+      }
+      return [...exactCode, ...prefixCode, ...textMatch].slice(0, 20);
+    }
+
+    function setupAirportCombobox(searchInputId, hiddenInputId, dropdownId) {
+      const searchEl = document.getElementById(searchInputId);
+      const hiddenEl = document.getElementById(hiddenInputId);
+      const dropEl = document.getElementById(dropdownId);
+
+      function renderDropdown(q) {
+        const matches = searchAirports(q);
+        if (matches.length === 0) {
+          dropEl.innerHTML = '<div class="px-3 py-2 text-xs text-slate-500">No matching IATA airport found. Add custom below.</div>';
+        } else {
+          dropEl.innerHTML = matches.map(a => `
+            <button type="button" data-code="${a.code}" class="w-full text-left px-3 py-2 hover:bg-slate-800/90 flex items-center justify-between gap-2 transition">
+              <div class="min-w-0">
+                <div class="text-xs font-medium text-slate-100 truncate">${escapeHtml(a.name)}</div>
+                <div class="text-[11px] text-slate-400 truncate">${escapeHtml(a.city)}, ${escapeHtml(a.country)}</div>
+              </div>
+              <span class="shrink-0 font-mono font-bold text-xs px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/25">${a.code}</span>
+            </button>
+          `).join('');
+        }
+        dropEl.classList.remove('hidden');
+      }
+
+      searchEl.addEventListener('focus', () => renderDropdown(searchEl.value));
+      searchEl.addEventListener('input', () => {
+        hiddenEl.value = '';
+        renderDropdown(searchEl.value);
+      });
+
+      dropEl.addEventListener('mousedown', e => {
+        const btn = e.target.closest('[data-code]');
+        if (!btn) return;
+        e.preventDefault();
+        const code = btn.dataset.code;
+        const ap = getAllAirports()[code];
+        hiddenEl.value = code;
+        searchEl.value = ap ? `${ap.code} — ${ap.city} (${ap.name})` : code;
+        dropEl.classList.add('hidden');
+      });
+
+      searchEl.addEventListener('blur', () => {
+        setTimeout(() => dropEl.classList.add('hidden'), 150);
+      });
+    }
+
+    function setComboboxValue(searchInputId, hiddenInputId, code) {
+      const hiddenEl = document.getElementById(hiddenInputId);
+      const searchEl = document.getElementById(searchInputId);
+      if (!code) {
+        hiddenEl.value = '';
+        searchEl.value = '';
+        return;
+      }
+      const ap = getAllAirports()[code];
+      hiddenEl.value = code;
+      searchEl.value = ap ? `${ap.code} — ${ap.city} (${ap.name})` : code;
+    }
+
+    function openAddFlightModal(preFrom, preTo) {
+      setComboboxValue('inputFromSearch', 'inputFrom', preFrom || '');
+      setComboboxValue('inputToSearch', 'inputTo', preTo || '');
+      document.getElementById('addFormError').classList.add('hidden');
+      document.getElementById('addFlightModal').classList.remove('hidden');
+      if (!preFrom) setTimeout(() => document.getElementById('inputFromSearch').focus(), 50);
+    }
+
+    // =========================================================================
+    // 8. EMBED STUDIO, URL PARAMS & POSTMESSAGE API
+    // =========================================================================
+    function updateEmbedSnippets() {
+      const theme = document.getElementById('embTheme').value;
+      const proj = document.getElementById('embProj').value;
+      const height = document.getElementById('embHeight').value || '520';
+      const baseUrl = (document.getElementById('embBaseUrl').value || 'https://your-site.com/flight-routes.html').trim();
+      const tags = document.getElementById('embTags').checked ? '1' : '0';
+      const stats = document.getElementById('embStats').checked ? '1' : '0';
+      const readonly = document.getElementById('embAllowAdd').checked ? '0' : '1';
+      const includeData = document.getElementById('embIncludeData').checked;
+
+      const qs = new URLSearchParams({ embed: '1', theme, proj, tags, stats, readonly });
+      if (includeData && state.flights.length > 0) {
+        const compact = state.flights.map(({ from, to, date, airline, flightNo }) => ({ from, to, date, airline, flightNo }));
+        qs.set('data', btoa(unescape(encodeURIComponent(JSON.stringify(compact)))));
+      }
+
+      const fullUrl = `${baseUrl}?${qs.toString()}`;
+      document.getElementById('embCodeIframe').textContent =
+`<iframe
+  id="skytrace-widget"
+  src="${fullUrl}"
+  width="100%"
+  height="${height}"
+  style="border:0; border-radius:12px; overflow:hidden;"
+  loading="lazy"
+  title="My Flight Routes Map">
+</iframe>`;
+
+      document.getElementById('embCodeJs').textContent =
+`// Push flights dynamically from your host website into the embedded widget:
+const frame = document.getElementById('skytrace-widget');
+window.addEventListener('message', (e) => {
+  if (e.data?.type === 'FLIGHT_ROUTES_READY') {
+    frame.contentWindow.postMessage({
+      type: 'FLIGHT_ROUTES_SET_DATA',
+      flights: [
+        { from: 'HKG', to: 'KIX', date: '2026-11-10', airline: 'Peach', flightNo: 'MM68' }
+      ]
+    }, '*');
+  }
+});`;
+    }
+
+    function applyEmbedLayout() {
+      const isEmbed = state.ui.embedMode || state.ui.embedPreview;
+      document.getElementById('appHeader').classList.toggle('hidden', isEmbed);
+      document.getElementById('embedBar').classList.toggle('hidden', !isEmbed);
+      document.getElementById('sidebar').classList.toggle('hidden', isEmbed);
+      document.getElementById('sidebar').classList.toggle('lg:flex', !isEmbed);
+      document.getElementById('statsBar').classList.toggle('hidden', !state.ui.showStats);
+
+      const btnEmbedAdd = document.getElementById('btnEmbedAdd');
+      btnEmbedAdd.classList.toggle('hidden', !(isEmbed && state.ui.allowEmbedAdd));
+      btnEmbedAdd.classList.toggle('inline-flex', isEmbed && state.ui.allowEmbedAdd);
+
+      const btnExit = document.getElementById('btnExitEmbedPreview');
+      btnExit.classList.toggle('hidden', !state.ui.embedPreview);
+      btnExit.classList.toggle('inline-flex', state.ui.embedPreview);
+
+      setTimeout(() => { if (state.worldData) { setupProjection(); renderMapGeometry(); } }, 60);
+    }
+
+    function applyTheme(theme) {
+      state.ui.theme = theme;
+      const isDark = theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      document.body.className = isDark
+        ? 'bg-slate-950 text-slate-100 antialiased overflow-hidden flex flex-col h-screen transition-colors duration-200'
+        : 'bg-slate-50 text-slate-900 antialiased overflow-hidden flex flex-col h-screen transition-colors duration-200';
+      const icon = document.querySelector('#btnThemeToggle i');
+      if (icon) {
+        icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+        lucide.createIcons();
+      }
+      renderMapGeometry();
+      saveState();
+    }
+
+    function notifyParent(type, payload) {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type, ...payload }, '*');
+        }
+      } catch (_) {}
+    }
+
+    window.addEventListener('message', (event) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'FLIGHT_ROUTES_SET_DATA' && Array.isArray(msg.flights)) {
+        state.flights = msg.flights.map((f, i) => ({
+          id: f.id || `ext-${Date.now()}-${i}`,
+          from: String(f.from || '').toUpperCase(),
+          to: String(f.to || '').toUpperCase(),
+          date: f.date || '',
+          airline: f.airline || '',
+          flightNo: f.flightNo || '',
+          notes: f.notes || '',
+          isSample: false,
+        }));
+        refreshAll();
+      } else if (msg.type === 'FLIGHT_ROUTES_ADD_FLIGHT' && msg.flight) {
+        const f = msg.flight;
+        state.flights.push({
+          id: `ext-${Date.now()}`,
+          from: String(f.from || '').toUpperCase(),
+          to: String(f.to || '').toUpperCase(),
+          date: f.date || new Date().toISOString().slice(0, 10),
+          airline: f.airline || '',
+          flightNo: f.flightNo || '',
+          notes: f.notes || '',
+          isSample: false,
+        });
+        refreshAll();
+      }
+    });
+
+    // =========================================================================
+    // 9. UTILITIES & EVENT WIRING
+    // =========================================================================
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard!')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Copied to clipboard!'); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+
+    function wireEvents() {
+      setupAirportCombobox('inputFromSearch', 'inputFrom', 'fromDropdown');
+      setupAirportCombobox('inputToSearch', 'inputTo', 'toDropdown');
+
+      document.getElementById('btnAddFlight').addEventListener('click', () => openAddFlightModal());
+      document.getElementById('btnEmbedAdd').addEventListener('click', () => openAddFlightModal());
+      document.getElementById('btnCloseAddModal').addEventListener('click', () => document.getElementById('addFlightModal').classList.add('hidden'));
+      document.getElementById('btnCancelAddModal').addEventListener('click', () => document.getElementById('addFlightModal').classList.add('hidden'));
+
+      document.getElementById('btnMapPick').addEventListener('click', () => toggleMapPickMode());
+      document.getElementById('btnCancelPick').addEventListener('click', () => toggleMapPickMode(false));
+
+      document.getElementById('btnThemeToggle').addEventListener('click', () => {
+        applyTheme(state.ui.theme === 'dark' ? 'light' : 'dark');
+      });
+
+      document.getElementById('btnToggleSidebar').addEventListener('click', () => {
+        const sb = document.getElementById('sidebar');
+        sb.classList.toggle('hidden');
+        sb.classList.toggle('flex');
+      });
+      document.getElementById('btnCloseSidebarMobile').addEventListener('click', () => {
+        const sb = document.getElementById('sidebar');
+        sb.classList.add('hidden');
+        sb.classList.remove('flex');
+      });
+
+      document.getElementById('btnCloseAirportCard').addEventListener('click', () => {
+        document.getElementById('airportCard').classList.add('hidden');
+      });
+      document.getElementById('btnFlyFromHere').addEventListener('click', () => {
+        document.getElementById('airportCard').classList.add('hidden');
+        openAddFlightModal(state.ui.selectedAirport, null);
+      });
+
+      document.querySelectorAll('.proj-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.ui.projection = btn.dataset.proj;
+          document.querySelectorAll('.proj-btn').forEach(b => {
+            const active = b.dataset.proj === state.ui.projection;
+            b.className = active
+              ? 'proj-btn px-2.5 py-1 rounded-md bg-sky-500 text-slate-950 font-semibold transition'
+              : 'proj-btn px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition';
+          });
+          setupProjection();
+          renderMapGeometry();
+        });
+      });
+
+      document.getElementById('btnToggleTags').addEventListener('click', () => {
+        state.ui.showTags = !state.ui.showTags;
+        document.getElementById('btnToggleTags').classList.toggle('text-sky-300', state.ui.showTags);
+        document.getElementById('btnToggleTags').classList.toggle('text-slate-400', !state.ui.showTags);
+        renderMapGeometry();
+      });
+
+      document.getElementById('btnTogglePlanes').addEventListener('click', () => {
+        state.ui.showPlanes = !state.ui.showPlanes;
+        document.getElementById('btnTogglePlanes').classList.toggle('text-emerald-300', state.ui.showPlanes);
+        document.getElementById('btnTogglePlanes').classList.toggle('text-slate-400', !state.ui.showPlanes);
+      });
+
+      document.getElementById('btnZoomIn').addEventListener('click', () => {
+        if (state.ui.projection === 'orthographic') {
+          state.globeScale = Math.min(1800, (state.globeScale || projection.scale()) * 1.25);
+          projection.scale(state.globeScale);
+          renderMapGeometry();
+        } else {
+          svg.transition().duration(250).call(zoomBehavior.scaleBy, 1.35);
+        }
+      });
+      document.getElementById('btnZoomOut').addEventListener('click', () => {
+        if (state.ui.projection === 'orthographic') {
+          state.globeScale = Math.max(120, (state.globeScale || projection.scale()) * 0.8);
+          projection.scale(state.globeScale);
+          renderMapGeometry();
+        } else {
+          svg.transition().duration(250).call(zoomBehavior.scaleBy, 0.74);
+        }
+      });
+      document.getElementById('btnZoomReset').addEventListener('click', () => {
+        state.globeRotate = [-105, -20];
+        state.globeScale = null;
+        setupProjection();
+        if (state.ui.projection !== 'orthographic') {
+          svg.transition().duration(300).call(zoomBehavior.transform, d3.zoomIdentity);
+        }
+        renderMapGeometry();
+      });
+
+      document.getElementById('searchFlights').addEventListener('input', e => {
+        state.ui.searchQuery = e.target.value;
+        updateStatsAndFilters();
+        renderFlightList();
+        renderMapGeometry();
+      });
+
+      document.getElementById('filterHaul').addEventListener('change', e => {
+        state.ui.filterHaul = e.target.value;
+        updateStatsAndFilters();
+        renderFlightList();
+        renderMapGeometry();
+      });
+
+      document.getElementById('btnLinkLocalFile').addEventListener('click', linkLocalFile);
+      document.getElementById('btnSaveLocalJson').addEventListener('click', () => {
+        downloadFile('routes.local.json', JSON.stringify(state.flights, null, 2), 'application/json');
+        showToast('Saved routes.local.json');
+      });
+      document.getElementById('btnClearSamples').addEventListener('click', () => {
+        state.flights = state.flights.filter(f => !f.isSample);
+        refreshAll();
+        showToast('Sample flights cleared');
+      });
+
+      document.getElementById('flightList').addEventListener('click', e => {
+        const btn = e.target.closest('[data-delete-id]');
+        if (!btn) return;
+        const id = btn.dataset.deleteId;
+        state.flights = state.flights.filter(f => f.id !== id);
+        refreshAll();
+        showToast('Flight removed');
+      });
+
+      document.getElementById('btnToggleCustomAirport').addEventListener('click', () => {
+        document.getElementById('customAirportFields').classList.toggle('hidden');
+      });
+      document.getElementById('btnSaveCustomAirport').addEventListener('click', () => {
+        const code = document.getElementById('caCode').value.trim().toUpperCase();
+        const city = document.getElementById('caCity').value.trim();
+        const country = document.getElementById('caCountry').value.trim().toUpperCase() || 'XX';
+        const lat = parseFloat(document.getElementById('caLat').value);
+        const lng = parseFloat(document.getElementById('caLng').value);
+        if (!code || code.length < 3 || isNaN(lat) || isNaN(lng)) {
+          const err = document.getElementById('addFormError');
+          err.textContent = 'Enter a 3-letter IATA code and valid decimal latitude/longitude.';
+          err.classList.remove('hidden');
+          return;
+        }
+        state.customAirports[code] = { code, name: city ? `${city} Airport` : code, city: city || code, country, lat, lng };
+        saveState();
+        setComboboxValue('inputFromSearch', 'inputFrom', code);
+        document.getElementById('customAirportFields').classList.add('hidden');
+        document.getElementById('addFormError').classList.add('hidden');
+        showToast(`Added custom airport ${code}`);
+      });
+
+      document.getElementById('addFlightForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const from = document.getElementById('inputFrom').value.trim().toUpperCase();
+        const to = document.getElementById('inputTo').value.trim().toUpperCase();
+        const allAirports = getAllAirports();
+        if (!from || !to || !allAirports[from] || !allAirports[to]) {
+          const err = document.getElementById('addFormError');
+          err.textContent = 'Please search and select both an origin and destination airport from the dropdown.';
+          err.classList.remove('hidden');
+          return;
+        }
+        if (from === to) {
+          const err = document.getElementById('addFormError');
+          err.textContent = 'Origin and destination airports must be different.';
+          err.classList.remove('hidden');
+          return;
+        }
+        const notes = document.getElementById('inputNotes').value.trim();
+        const rt = document.getElementById('inputRoundTrip').checked;
+
+        state.flights.push({ id: `flt-${Date.now()}`, from, to, date: '', airline: '', flightNo: '', notes, isSample: false });
+        if (rt) {
+          state.flights.push({ id: `flt-${Date.now()}-rt`, from: to, to: from, date: '', airline: '', flightNo: '', notes: notes ? `${notes} (Return)` : 'Return', isSample: false });
+        }
+        document.getElementById('addFlightModal').classList.add('hidden');
+        document.getElementById('addFlightForm').reset();
+        refreshAll();
+        showToast(rt ? `Added round-trip ${from} ⇄ ${to}` : `Added flight ${from} → ${to}`);
+      });
+
+      document.getElementById('btnEmbedModal').addEventListener('click', () => {
+        updateEmbedSnippets();
+        document.getElementById('embedModal').classList.remove('hidden');
+      });
+      document.getElementById('btnCloseEmbedModal').addEventListener('click', () => {
+        document.getElementById('embedModal').classList.add('hidden');
+      });
+      ['embTheme', 'embProj', 'embHeight', 'embBaseUrl', 'embTags', 'embStats', 'embAllowAdd', 'embIncludeData'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateEmbedSnippets);
+        document.getElementById(id).addEventListener('change', updateEmbedSnippets);
+      });
+      document.querySelectorAll('.copy-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          copyText(document.getElementById(btn.dataset.copy).textContent);
+        });
+      });
+      document.getElementById('btnPreviewEmbedLive').addEventListener('click', () => {
+        document.getElementById('embedModal').classList.add('hidden');
+        state.ui.embedPreview = true;
+        state.ui.showTags = document.getElementById('embTags').checked;
+        state.ui.showStats = document.getElementById('embStats').checked;
+        state.ui.allowEmbedAdd = document.getElementById('embAllowAdd').checked;
+        state.ui.projection = document.getElementById('embProj').value;
+        applyTheme(document.getElementById('embTheme').value);
+        applyEmbedLayout();
+        showToast('Previewing embeddable widget mode');
+      });
+      document.getElementById('btnExitEmbedPreview').addEventListener('click', () => {
+        state.ui.embedPreview = false;
+        state.ui.showStats = true;
+        applyEmbedLayout();
+      });
+
+      document.getElementById('btnImportExport').addEventListener('click', () => {
+        document.getElementById('ioStatus').classList.add('hidden');
+        document.getElementById('ioModal').classList.remove('hidden');
+      });
+      document.getElementById('btnCloseIoModal').addEventListener('click', () => {
+        document.getElementById('ioModal').classList.add('hidden');
+      });
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        downloadFile('flight-routes.json', JSON.stringify(state.flights, null, 2), 'application/json');
+      });
+      document.getElementById('btnExportCsv').addEventListener('click', () => {
+        const header = 'from,to,date,airline,flightNo,notes\n';
+        const rows = state.flights.map(f => `${f.from},${f.to},${f.date || ''},"${(f.airline || '').replace(/"/g, '""')}",${f.flightNo || ''},"${(f.notes || '').replace(/"/g, '""')}"`).join('\n');
+        downloadFile('flight-routes.csv', header + rows, 'text/csv');
+      });
+      document.getElementById('btnImportData').addEventListener('click', () => {
+        const raw = document.getElementById('ioTextarea').value.trim();
+        const status = document.getElementById('ioStatus');
+        if (!raw) return;
+        try {
+          let imported = [];
+          if (raw.startsWith('[')) {
+            imported = JSON.parse(raw);
+          } else {
+            const lines = raw.split(/\r?\n/).filter(Boolean);
+            lines.forEach((line, idx) => {
+              if (idx === 0 && line.toLowerCase().startsWith('from,')) return;
+              const cols = line.split(',').map(s => s.trim().replace(/^"|"$/g, ''));
+              if (cols[0] && cols[1]) {
+                imported.push({ from: cols[0].toUpperCase(), to: cols[1].toUpperCase(), date: cols[2] || '', airline: cols[3] || '', flightNo: cols[4] || '', notes: cols[5] || '' });
+              }
+            });
+          }
+          if (!Array.isArray(imported) || imported.length === 0) throw new Error('No valid flights found');
+          imported.forEach((f, i) => {
+            state.flights.push({
+              id: `imp-${Date.now()}-${i}`,
+              from: String(f.from).toUpperCase(),
+              to: String(f.to).toUpperCase(),
+              date: f.date || '',
+              airline: f.airline || '',
+              flightNo: f.flightNo || '',
+              notes: f.notes || '',
+              isSample: false,
+            });
+          });
+          document.getElementById('ioModal').classList.add('hidden');
+          document.getElementById('ioTextarea').value = '';
+          refreshAll();
+          showToast(`Imported ${imported.length} flight(s)`);
+        } catch (err) {
+          status.textContent = 'Invalid JSON or CSV format: ' + err.message;
+          status.className = 'text-xs px-3 py-2 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30';
+          status.classList.remove('hidden');
+        }
+      });
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // 10. BOOTSTRAP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadInitialState();
+      wireEvents();
+      applyTheme(state.ui.theme);
+      applyEmbedLayout();
+      initMap();
+      loadRoutesLocalJson();
+      loadFullIataDirectory();
+      updateStatsAndFilters();
+      renderFlightList();
+      lucide.createIcons();
+      notifyParent('FLIGHT_ROUTES_READY', { version: '1.1' });
+    });
+  </script>
+</body>
+</html>
