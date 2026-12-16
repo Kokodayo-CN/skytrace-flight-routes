@@ -25,10 +25,14 @@
 screenshots/
 ├── flat-map.png        # Natural Earth view with country & airport heatmaps
 ├── globe-view.png      # Interactive 3D Orthographic Globe
+└── embed-widget.png    # Borderless embeddable widget mode
 ```
 
+<!-- Uncomment after adding your PNGs:
 ![Flat Map View](screenshots/flat-map.png)
 ![3D Globe View](screenshots/globe-view.png)
+![Embed Widget View](screenshots/embed-widget.png)
+-->
 
 ## Quick Start
 
@@ -38,7 +42,6 @@ Because SkyTrace is a single self-contained `index.html` file, you can deploy it
 2. **GitHub Pages**: Push this repository to GitHub and enable **Settings → Pages → Deploy from branch (`main`)**.
 
 ## Embedding Into Another Website
-> **Note:** The embedded widget feature is still under active development.
 
 Click **Embed Widget** in the top bar to configure your widget and generate a ready-to-paste `<iframe>` snippet, or configure it manually via URL parameters:
 
@@ -88,4 +91,4 @@ window.addEventListener('message', (event) => {
 
 ## License
 
-This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See the [LICENSE](LICENSE) file for full terms.
+This project is licensed under **Creative Commons Attribution-NonCommercial-NoDerivatives-SpecialEntities 4.0 International**. See the [LICENSE](LICENSE) file for full terms and restrictions.

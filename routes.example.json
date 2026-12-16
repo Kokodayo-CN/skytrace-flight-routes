@@ -1,0 +1,12 @@
+[
+  {
+    "from": "HKG",
+    "to": "NRT",
+    "notes": "Example outbound route"
+  },
+  {
+    "from": "NRT",
+    "to": "KIX",
+    "notes": "Example domestic leg"
+  }
+]

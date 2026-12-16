@@ -269,6 +269,21 @@
           </select>
         </div>
 
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 text-[11px]">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
+            <span id="fileSyncStatus" class="text-slate-300 truncate">Browser storage</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnLinkLocalFile" title="Link a local JSON file for direct auto-save" class="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-medium transition">
+              Link File
+            </button>
+            <button id="btnSaveLocalJson" title="Download routes.local.json" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-medium transition">
+              Save .json
+            </button>
+          </div>
+        </div>
+
         <div id="sampleBanner" class="hidden items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-300">
           <span>Showing sample starter routes</span>
           <button id="btnClearSamples" class="underline hover:text-amber-200 font-medium shrink-0">Clear samples</button>
@@ -567,6 +582,8 @@
       globeRotate: [-105, -20],
       globeScale: null,
       currentZoom: d3.zoomIdentity,
+      linkedFileHandle: null,
+      hasUrlData: false,
     };
 
     function getAllAirports() {
@@ -634,6 +651,80 @@
           theme: state.ui.theme,
         }));
       } catch (_) {}
+      writeLinkedFile();
+    }
+
+    async function writeLinkedFile() {
+      if (!state.linkedFileHandle) return;
+      try {
+        const writable = await state.linkedFileHandle.createWritable();
+        await writable.write(JSON.stringify(state.flights, null, 2));
+        await writable.close();
+      } catch (err) {
+        document.getElementById('fileSyncStatus').textContent = 'Sync paused (re-link file)';
+      }
+    }
+
+    async function linkLocalFile() {
+      if (!window.showOpenFilePicker) {
+        downloadFile('routes.local.json', JSON.stringify(state.flights, null, 2), 'application/json');
+        showToast('Direct file sync requires Chrome/Edge — downloaded routes.local.json');
+        return;
+      }
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          types: [{ description: 'JSON Route File', accept: { 'application/json': ['.json'] } }],
+          multiple: false,
+        });
+        state.linkedFileHandle = handle;
+        const file = await handle.getFile();
+        const text = (await file.text()).trim();
+        if (text) {
+          const parsed = JSON.parse(text);
+          if (Array.isArray(parsed)) {
+            state.flights = parsed.map((f, i) => ({
+              id: f.id || `loc-${Date.now()}-${i}`,
+              from: String(f.from || '').toUpperCase(),
+              to: String(f.to || '').toUpperCase(),
+              notes: f.notes || '',
+              isSample: false,
+            }));
+          }
+        } else {
+          await writeLinkedFile();
+        }
+        document.getElementById('fileSyncStatus').textContent = `Synced: ${handle.name}`;
+        refreshAll();
+        showToast(`Linked ${handle.name} for auto-save`);
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          showToast('Could not link file: ' + err.message);
+        }
+      }
+    }
+
+    function loadRoutesLocalJson() {
+      if (state.hasUrlData) return;
+      fetch('./routes.local.json', { cache: 'no-store' })
+        .then(r => {
+          if (!r.ok) throw new Error('not found');
+          return r.json();
+        })
+        .then(data => {
+          if (Array.isArray(data) && data.length > 0) {
+            state.flights = data.map((f, i) => ({
+              id: f.id || `local-${Date.now()}-${i}`,
+              from: String(f.from || '').toUpperCase(),
+              to: String(f.to || '').toUpperCase(),
+              notes: f.notes || '',
+              isSample: false,
+            }));
+            const el = document.getElementById('fileSyncStatus');
+            if (el) el.textContent = 'Loaded routes.local.json';
+            refreshAll();
+          }
+        })
+        .catch(() => {});
     }
 
     function loadInitialState() {
@@ -656,6 +747,7 @@
           if (Array.isArray(decoded)) {
             state.flights = decoded;
             loadedFromUrl = true;
+            state.hasUrlData = true;
           }
         } catch (_) {}
       }
@@ -1760,6 +1852,11 @@ window.addEventListener('message', (e) => {
         renderMapGeometry();
       });
 
+      document.getElementById('btnLinkLocalFile').addEventListener('click', linkLocalFile);
+      document.getElementById('btnSaveLocalJson').addEventListener('click', () => {
+        downloadFile('routes.local.json', JSON.stringify(state.flights, null, 2), 'application/json');
+        showToast('Saved routes.local.json');
+      });
       document.getElementById('btnClearSamples').addEventListener('click', () => {
         state.flights = state.flights.filter(f => !f.isSample);
         refreshAll();
@@ -1940,6 +2037,7 @@ window.addEventListener('message', (e) => {
       applyTheme(state.ui.theme);
       applyEmbedLayout();
       initMap();
+      loadRoutesLocalJson();
       loadFullIataDirectory();
       updateStatsAndFilters();
       renderFlightList();
