@@ -589,6 +589,7 @@
                 if (!existing || (row.type === 'large_airport' && existing.type !== 'large_airport')) {
                   state.iataDirectory[row.iata_code] = {
                     code: row.iata_code,
+                    icao: (row.icao_code || '').trim().toUpperCase(),
                     name: row.name || row.iata_code,
                     city: row.municipality || row.iata_code,
                     country: row.iso_country || 'XX',
@@ -764,19 +765,45 @@
     function getFilteredFlights() {
       const airports = getAllAirports();
       const q = state.ui.searchQuery.trim().toLowerCase();
-      return state.flights.filter((f) => {
+      const matched = state.flights.filter((f) => {
         const a1 = airports[f.from], a2 = airports[f.to];
         const km = haversineKm(a1, a2);
         if (state.ui.filterHaul !== 'all' && getHaulType(km) !== state.ui.filterHaul) return false;
         if (q) {
           const hay = [
-            f.from, f.to, f.airline, f.flightNo, f.notes,
+            f.from, f.to, a1?.icao, a2?.icao, f.airline, f.flightNo, f.notes,
             a1?.city, a1?.name, a2?.city, a2?.name
           ].filter(Boolean).join(' ').toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       });
+      if (q) {
+        const rankField = (val, base) => {
+          const s = (val || '').toLowerCase();
+          if (!s) return 999;
+          if (s === q) return base;
+          if (s.startsWith(q)) return base + 1;
+          if (s.includes(q)) return base + 2;
+          return 999;
+        };
+        const getFlightRank = (f) => {
+          const a1 = airports[f.from], a2 = airports[f.to];
+          return Math.min(
+            rankField(a1?.code || f.from, 10),
+            rankField(a2?.code || f.to, 10),
+            rankField(a1?.icao, 20),
+            rankField(a2?.icao, 20),
+            rankField(a1?.city, 30),
+            rankField(a2?.city, 30),
+            rankField(a1?.name, 40),
+            rankField(a2?.name, 40),
+            50
+          );
+        };
+        matched.sort((a, b) => getFlightRank(a) - getFlightRank(b));
+      }
+      return matched;
     }
 
     function computeRouteData(filtered) {
@@ -1516,23 +1543,36 @@
       if (!q) {
         return Object.values(state.iataDirectory).slice(0, 12);
       }
-      const exactCode = [];
-      const prefixCode = [];
-      const textMatch = [];
+      const iataExact = [];
+      const iataPrefix = [];
+      const iataSub = [];
+      const icaoExact = [];
+      const icaoPrefix = [];
+      const icaoSub = [];
+      const cityMatch = [];
+      const nameMatch = [];
+      const countryMatch = [];
       for (const a of all) {
-        const codeL = a.code.toLowerCase();
-        if (codeL === q) exactCode.push(a);
-        else if (codeL.startsWith(q)) prefixCode.push(a);
-        else if (
-          (a.city && a.city.toLowerCase().includes(q)) ||
-          (a.name && a.name.toLowerCase().includes(q)) ||
-          (a.country && a.country.toLowerCase() === q)
-        ) {
-          textMatch.push(a);
-        }
-        if (exactCode.length + prefixCode.length + textMatch.length >= 40) break;
+        const codeL = (a.code || '').toLowerCase();
+        const icaoL = (a.icao || '').toLowerCase();
+        const cityL = (a.city || '').toLowerCase();
+        const nameL = (a.name || '').toLowerCase();
+        const countryL = (a.country || '').toLowerCase();
+        if (codeL === q) iataExact.push(a);
+        else if (codeL.startsWith(q)) iataPrefix.push(a);
+        else if (codeL.includes(q)) iataSub.push(a);
+        else if (icaoL && icaoL === q) icaoExact.push(a);
+        else if (icaoL && icaoL.startsWith(q)) icaoPrefix.push(a);
+        else if (icaoL && icaoL.includes(q)) icaoSub.push(a);
+        else if (cityL.includes(q)) cityMatch.push(a);
+        else if (nameL.includes(q)) nameMatch.push(a);
+        else if (countryL === q) countryMatch.push(a);
       }
-      return [...exactCode, ...prefixCode, ...textMatch].slice(0, 20);
+      return [
+        ...iataExact, ...iataPrefix, ...iataSub,
+        ...icaoExact, ...icaoPrefix, ...icaoSub,
+        ...cityMatch, ...nameMatch, ...countryMatch
+      ].slice(0, 20);
     }
 
     function setupAirportCombobox(searchInputId, hiddenInputId, dropdownId) {
@@ -1551,7 +1591,7 @@
                 <div class="text-xs font-medium text-slate-100 truncate">${escapeHtml(a.name)}</div>
                 <div class="text-[11px] text-slate-400 truncate">${escapeHtml(a.city)}, ${escapeHtml(a.country)}</div>
               </div>
-              <span class="shrink-0 font-mono font-bold text-xs px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/25">${a.code}</span>
+              <div class="shrink-0 flex items-center gap-1"><span class="font-mono font-bold text-xs px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/25">${a.code}</span>${a.icao ? `<span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(a.icao)}</span>` : ''}</div>
             </button>
           `).join('');
         }
@@ -1890,7 +1930,7 @@ window.addEventListener('message', (e) => {
           err.classList.remove('hidden');
           return;
         }
-        state.customAirports[code] = { code, name: city ? `${city} Airport` : code, city: city || code, country, lat, lng };
+        state.customAirports[code] = { code, icao: '', name: city ? `${city} Airport` : code, city: city || code, country, lat, lng };
         saveState();
         setComboboxValue('inputFromSearch', 'inputFrom', code);
         document.getElementById('customAirportFields').classList.add('hidden');
