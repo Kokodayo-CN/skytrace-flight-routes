@@ -499,26 +499,7 @@
     // =========================================================================
     // 1. VERIFIED BUILT-IN IATA HUBS + LIVE FULL IATA DIRECTORY LOADER
     // =========================================================================
-    const BUILTIN_AIRPORTS = {
-      HKG: { code: 'HKG', name: 'Hong Kong International', city: 'Hong Kong', country: 'HK', lat: 22.3089, lng: 113.9150 },
-      NRT: { code: 'NRT', name: 'Narita International', city: 'Tokyo', country: 'JP', lat: 35.7686, lng: 140.3887 },
-      HND: { code: 'HND', name: 'Tokyo Haneda', city: 'Tokyo', country: 'JP', lat: 35.5497, lng: 139.7870 },
-      KIX: { code: 'KIX', name: 'Kansai International', city: 'Osaka', country: 'JP', lat: 34.4272, lng: 135.2440 },
-      TPE: { code: 'TPE', name: 'Taiwan Taoyuan Intl', city: 'Taipei', country: 'TW', lat: 25.0777, lng: 121.2330 },
-      ICN: { code: 'ICN', name: 'Incheon International', city: 'Seoul', country: 'KR', lat: 37.4690, lng: 126.4500 },
-      BKK: { code: 'BKK', name: 'Suvarnabhumi Airport', city: 'Bangkok', country: 'TH', lat: 13.6810, lng: 100.7480 },
-      SIN: { code: 'SIN', name: 'Singapore Changi', city: 'Singapore', country: 'SG', lat: 1.3500, lng: 103.9870 },
-      PVG: { code: 'PVG', name: 'Shanghai Pudong Intl', city: 'Shanghai', country: 'CN', lat: 31.1433, lng: 121.8053 },
-      PEK: { code: 'PEK', name: 'Beijing Capital Intl', city: 'Beijing', country: 'CN', lat: 40.0785, lng: 116.5871 },
-      DXB: { code: 'DXB', name: 'Dubai International', city: 'Dubai', country: 'AE', lat: 25.2528, lng: 55.3644 },
-      LHR: { code: 'LHR', name: 'London Heathrow', city: 'London', country: 'GB', lat: 51.4707, lng: -0.4599 },
-      CDG: { code: 'CDG', name: 'Paris Charles de Gaulle', city: 'Paris', country: 'FR', lat: 49.0078, lng: 2.5550 },
-      JFK: { code: 'JFK', name: 'John F. Kennedy Intl', city: 'New York', country: 'US', lat: 40.6397, lng: -73.7789 },
-      LAX: { code: 'LAX', name: 'Los Angeles Intl', city: 'Los Angeles', country: 'US', lat: 34.0522, lng: -118.2437 },
-      SFO: { code: 'SFO', name: 'San Francisco Intl', city: 'San Francisco', country: 'US', lat: 37.7749, lng: -122.4194 },
-      SYD: { code: 'SYD', name: 'Sydney Kingsford Smith', city: 'Sydney', country: 'AU', lat: -33.8675, lng: 151.2070 },
-      MEL: { code: 'MEL', name: 'Melbourne Tullamarine', city: 'Melbourne', country: 'AU', lat: -37.6733, lng: 144.8430 },
-    };
+    const BUILTIN_AIRPORTS = {};
 
     // ISO 3166-1 alpha-2 -> world-atlas ISO numeric IDs (for country frequency blue shading)
     const ISO2_TO_NUM = {
@@ -559,9 +540,9 @@
     const STORAGE_KEY = 'skytrace_flight_routes_v1';
     const state = {
       flights: [],
-      iataDirectory: { ...BUILTIN_AIRPORTS },
+      iataDirectory: {},
       customAirports: {},
-      iataLoadedCount: Object.keys(BUILTIN_AIRPORTS).length,
+      iataLoadedCount: 0,
       worldData: null,
       ui: {
         projection: 'naturalEarth1',
@@ -592,31 +573,39 @@
 
     function loadFullIataDirectory() {
       const badge = document.getElementById('iataStatusBadge');
-      fetch('https://cdn.jsdelivr.net/gh/mwgg/Airports@v2.2.0-2026.07/airports.json')
-        .then(r => r.json())
-        .then(data => {
-          let added = 0;
-          Object.values(data).forEach(ap => {
-            if (ap && ap.iata && /^[A-Z]{3}$/.test(ap.iata) && typeof ap.lat === 'number' && typeof ap.lon === 'number') {
-              if (!state.iataDirectory[ap.iata]) {
-                state.iataDirectory[ap.iata] = {
-                  code: ap.iata,
-                  name: ap.name || ap.iata,
-                  city: ap.city || ap.iata,
-                  country: ap.country || 'XX',
-                  lat: ap.lat,
-                  lng: ap.lon,
-                };
-                added++;
+      fetch('./airports.csv')
+        .then(r => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.text();
+        })
+        .then(text => {
+          const rows = d3.csvParse(text);
+          rows.forEach(row => {
+            if (row && row.iata_code && /^[A-Z]{3}$/.test(row.iata_code) && row.type !== 'closed') {
+              const lat = parseFloat(row.latitude_deg);
+              const lng = parseFloat(row.longitude_deg);
+              if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                const existing = state.iataDirectory[row.iata_code];
+                if (!existing || (row.type === 'large_airport' && existing.type !== 'large_airport')) {
+                  state.iataDirectory[row.iata_code] = {
+                    code: row.iata_code,
+                    name: row.name || row.iata_code,
+                    city: row.municipality || row.iata_code,
+                    country: row.iso_country || 'XX',
+                    lat,
+                    lng,
+                    type: row.type,
+                  };
+                }
               }
             }
           });
           state.iataLoadedCount = Object.keys(state.iataDirectory).length;
-          if (badge) badge.textContent = `IATA Directory: ${state.iataLoadedCount.toLocaleString()} airports active`;
+          if (badge) badge.textContent = `IATA Directory: ${state.iataLoadedCount.toLocaleString()} airports (OurAirports)`;
           refreshAll();
         })
         .catch(() => {
-          if (badge) badge.textContent = `IATA Directory: ${state.iataLoadedCount} built-in hubs (offline)`;
+          if (badge) badge.textContent = 'IATA Directory: failed to load airports.csv';
         });
     }
 
@@ -1124,7 +1113,7 @@
       });
 
       const maxAirportCount = Math.max(1, ...Array.from(touched.values()));
-      const pickPool = state.ui.mapPickMode ? Object.values(BUILTIN_AIRPORTS).concat(Object.values(state.customAirports)) : [];
+      const pickPool = state.ui.mapPickMode ? Object.values(state.iataDirectory).filter(ap => ap.type === 'large_airport').slice(0, 250).concat(Object.values(state.customAirports)) : [];
       const airportList = (state.ui.mapPickMode ? pickPool : Array.from(touched.keys()).map(c => airports[c]))
         .filter(Boolean)
         .map(a => {
@@ -1525,7 +1514,7 @@
       const q = (query || '').trim().toLowerCase();
       const all = Object.values(getAllAirports());
       if (!q) {
-        return Object.values(BUILTIN_AIRPORTS).slice(0, 12);
+        return Object.values(state.iataDirectory).slice(0, 12);
       }
       const exactCode = [];
       const prefixCode = [];
