@@ -1754,7 +1754,7 @@ window.addEventListener('message', (e) => {
         if (f.to && allAirports[f.to]) staticAirports[f.to] = allAirports[f.to];
       });
 
-      const embeddedDataJson = JSON.stringify({ flights: fixedFlights, airports: staticAirports }).replace(/</g, \'\u003c');
+      const embeddedDataJson = JSON.stringify({ flights: fixedFlights, airports: staticAirports }).replace(/</g, '\\u003c');
       const flagBase = 'https:/' + '/flagcdn.' + 'com' + '/24x18/';
       const worldAtlasUrl = 'https:/' + '/cdn.jsdelivr.' + 'net' + '/npm/world-atlas@2.0.2/countries-110m.json';
       const isoJson = JSON.stringify(ISO2_TO_NUM);
