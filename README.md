@@ -18,10 +18,6 @@
    - **macOS / Linux**: Run `./launch.sh` in your terminal.
    - **Fallback (Local HTTP Server)**: If your browser restricts local file loading, serve the folder over HTTP (for example, `python3 -m http.server`) and open `http://localhost:8000` so `airports.csv` loads cleanly.
 
-### GitHub Pages Deployment
-
-Push this repository to GitHub and enable **Settings → Pages → Deploy from branch (`main`)**.
-
 ---
 
 ## Features (Included in v1.0 Stable Release)
