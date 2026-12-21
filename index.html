@@ -180,8 +180,8 @@
 
         <!-- Legend (Top Left) -->
         <div id="mapLegend" class="hidden sm:flex flex-wrap absolute top-3 left-3 z-10 items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg border border-slate-800/80 bg-slate-900/85 backdrop-blur text-[11px] text-slate-300 shadow max-w-[calc(100%-24px)]">
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 inline-block rounded" style="background:#34d399"></span> Short</span>
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 inline-block rounded" style="background:#22d3ee"></span> Medium</span>
+          <span class="flex items-center gap-1.5"><span id="legendColorShort" class="w-2.5 h-0.5 inline-block rounded" style="background:#16a34a"></span> Short</span>
+          <span class="flex items-center gap-1.5"><span id="legendColorMedium" class="w-2.5 h-0.5 inline-block rounded" style="background:#a3e635"></span> Medium</span>
           <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 inline-block rounded" style="background:#c084fc"></span> Mid-Long</span>
           <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 inline-block rounded" style="background:#fbbf24"></span> Long</span>
           <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 inline-block rounded" style="background:#fb7185"></span> Ultra-Long</span>
@@ -255,20 +255,45 @@
 
         <div>
           <div class="grid grid-cols-2 gap-1.5">
-            <select id="filterCountry" class="w-full px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 text-xs text-slate-200 focus:border-sky-500 focus:outline-none">
-              <option value="all">All Countries</option>
-            </select>
-            <select id="filterAirport" class="w-full px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 text-xs text-slate-200 focus:border-sky-500 focus:outline-none">
-              <option value="all">All Airports</option>
-            </select>
-            <select id="filterHaul" class="w-full px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 text-xs text-slate-200 focus:border-sky-500 focus:outline-none">
-            <option value="all">All Distances</option>
-            <option value="short">Short (&lt;1,000 km)</option>
-            <option value="medium">Medium (1k–2,499 km)</option>
-            <option value="mid-long">Mid-Long (2.5k–4,999 km)</option>
-            <option value="long">Long (5k–7,999 km)</option>
-            <option value="ultra-long">Ultra-Long (≥8,000 km)</option>
-          </select>
+            <div id="filterCountryWrap" class="relative">
+              <button id="btnFilterCountry" type="button" class="w-full px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 hover:border-slate-700 text-xs text-slate-200 focus:border-sky-500 focus:outline-none flex items-center justify-between gap-1">
+                <span id="lblFilterCountry" class="truncate">Countries (All)</span>
+                <span class="text-slate-500 text-[10px] shrink-0">▾</span>
+              </button>
+              <div id="popFilterCountry" class="hidden absolute left-0 top-full mt-1 z-30 w-56 rounded-lg border border-slate-700 bg-slate-900 shadow-xl p-2">
+                <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-800">
+                  <span class="text-[11px] font-medium text-slate-300">Countries</span>
+                  <button id="clearFilterCountry" type="button" class="text-[10px] text-sky-400 hover:text-sky-300 transition">Clear</button>
+                </div>
+                <div id="listFilterCountry" class="max-h-48 overflow-y-auto scrollbar-thin space-y-0.5 text-xs text-slate-200"></div>
+              </div>
+            </div>
+            <div id="filterAirportWrap" class="relative">
+              <button id="btnFilterAirport" type="button" class="w-full px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 hover:border-slate-700 text-xs text-slate-200 focus:border-sky-500 focus:outline-none flex items-center justify-between gap-1">
+                <span id="lblFilterAirport" class="truncate">Airports (All)</span>
+                <span class="text-slate-500 text-[10px] shrink-0">▾</span>
+              </button>
+              <div id="popFilterAirport" class="hidden absolute right-0 top-full mt-1 z-30 w-60 rounded-lg border border-slate-700 bg-slate-900 shadow-xl p-2">
+                <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-800">
+                  <span class="text-[11px] font-medium text-slate-300">Airports</span>
+                  <button id="clearFilterAirport" type="button" class="text-[10px] text-sky-400 hover:text-sky-300 transition">Clear</button>
+                </div>
+                <div id="listFilterAirport" class="max-h-48 overflow-y-auto scrollbar-thin space-y-0.5 text-xs text-slate-200"></div>
+              </div>
+            </div>
+            <div id="filterHaulWrap" class="relative">
+              <button id="btnFilterHaul" type="button" class="w-full px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 hover:border-slate-700 text-xs text-slate-200 focus:border-sky-500 focus:outline-none flex items-center justify-between gap-1">
+                <span id="lblFilterHaul" class="truncate">Haul (All)</span>
+                <span class="text-slate-500 text-[10px] shrink-0">▾</span>
+              </button>
+              <div id="popFilterHaul" class="hidden absolute left-0 top-full mt-1 z-30 w-56 rounded-lg border border-slate-700 bg-slate-900 shadow-xl p-2">
+                <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-800">
+                  <span class="text-[11px] font-medium text-slate-300">Distance / Haul</span>
+                  <button id="clearFilterHaul" type="button" class="text-[10px] text-sky-400 hover:text-sky-300 transition">Clear</button>
+                </div>
+                <div id="listFilterHaul" class="max-h-48 overflow-y-auto scrollbar-thin space-y-0.5 text-xs text-slate-200"></div>
+              </div>
+            </div>
             <select id="sortFlights" class="w-full px-2 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 text-xs text-slate-200 focus:border-sky-500 focus:outline-none">
               <option value="dist-desc" selected>Sort: Longest First</option>
               <option value="dist-asc">Sort: Shortest First</option>
@@ -596,9 +621,9 @@
         embedMode: false,
         embedPreview: false,
         filterYear: 'all',
-        filterHaul: 'all',
-    updateStatsAndFilters: 'all',
-    filterAirport: 'all',
+        filterCountries: [],
+        filterAirports: [],
+        filterHauls: [],
     sortBy: 'dist-desc',
         searchQuery: '',
         mapPickMode: false,
@@ -674,9 +699,18 @@
       return 'ultra-long';
     }
 
-    function getHaulColor(km) {
-      if (km < 1000) return '#34d399';
-      if (km < 2500) return '#22d3ee';
+    function getCountryName(iso2) {
+      if (!iso2) return '';
+      try {
+        return new Intl.DisplayNames(['en'], { type: 'region' }).of(String(iso2).toUpperCase()) || iso2;
+      } catch (_) {
+        return iso2;
+      }
+    }
+
+    function getHaulColor(km, isDark = (state.ui.theme === 'dark')) {
+      if (km < 1000) return isDark ? '#16a34a' : '#34d399';
+      if (km < 2500) return isDark ? '#a3e635' : '#22d3ee';
       if (km < 5000) return '#c084fc';
       if (km < 8000) return '#fbbf24';
       return '#fb7185';
@@ -824,9 +858,9 @@
       const matched = state.flights.filter((f) => {
         const a1 = airports[f.from], a2 = airports[f.to];
         const km = haversineKm(a1, a2);
-        if (state.ui.filterCountry !== 'all' && a1?.country !== state.ui.filterCountry && a2?.country !== state.ui.filterCountry) return false;
-      if (state.ui.filterAirport !== 'all' && f.from !== state.ui.filterAirport && f.to !== state.ui.filterAirport) return false;
-      if (state.ui.filterHaul !== 'all' && getHaulType(km) !== state.ui.filterHaul) return false;
+        if (state.ui.filterCountries.length > 0 && !state.ui.filterCountries.includes(a1?.country) && !state.ui.filterCountries.includes(a2?.country)) return false;
+        if (state.ui.filterAirports.length > 0 && !state.ui.filterAirports.includes(f.from) && !state.ui.filterAirports.includes(f.to)) return false;
+        if (state.ui.filterHauls.length > 0 && !state.ui.filterHauls.includes(getHaulType(km))) return false;
         if (q) {
           const hay = [
             f.from, f.to, a1?.icao, a2?.icao, f.airline, f.flightNo, f.notes,
@@ -934,37 +968,59 @@
 
 
 
-      const countrySel = document.getElementById('filterCountry');
-    if (countrySel) {
-      const countries = [...new Set(state.flights.flatMap(f => [airports[f.from]?.country, airports[f.to]?.country]).filter(Boolean))].sort();
-      if (state.ui.filterCountry !== 'all' && !countries.includes(state.ui.filterCountry)) {
-        state.ui.filterCountry = 'all';
+      const countryList = document.getElementById('listFilterCountry');
+      if (countryList) {
+        const countries = [...new Set(state.flights.flatMap(f => [airports[f.from]?.country, airports[f.to]?.country]).filter(Boolean))]
+          .sort((a, b) => getCountryName(a).localeCompare(getCountryName(b)));
+        state.ui.filterCountries = state.ui.filterCountries.filter(c => countries.includes(c));
+        countryList.innerHTML = countries.length
+          ? countries.map(c => {
+              const checked = state.ui.filterCountries.includes(c) ? 'checked' : '';
+              return `<label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-800 cursor-pointer"><input type="checkbox" value="${escapeHtml(c)}" ${checked} class="rounded border-slate-600 bg-slate-950 text-sky-500 focus:ring-sky-500" /><span class="truncate">${escapeHtml(getCountryName(c))}</span></label>`;
+            }).join('')
+          : '<div class="text-[11px] text-slate-500 px-1 py-1">No countries</div>';
       }
-      countrySel.innerHTML = '<option value="all">All Countries</option>' +
-        countries.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-      countrySel.value = state.ui.filterCountry;
-    }
+      const lblCountry = document.getElementById('lblFilterCountry');
+      if (lblCountry) lblCountry.textContent = state.ui.filterCountries.length ? `Countries (${state.ui.filterCountries.length})` : 'Countries (All)';
 
-    const airportSel = document.getElementById('filterAirport');
-    if (airportSel) {
-      const codes = [...new Set(state.flights.flatMap(f => [f.from, f.to]).filter(Boolean))].sort();
-      if (state.ui.filterAirport !== 'all' && !codes.includes(state.ui.filterAirport)) {
-        state.ui.filterAirport = 'all';
+      const airportList = document.getElementById('listFilterAirport');
+      if (airportList) {
+        const codes = [...new Set(state.flights.flatMap(f => [f.from, f.to]).filter(Boolean))].sort();
+        state.ui.filterAirports = state.ui.filterAirports.filter(c => codes.includes(c));
+        airportList.innerHTML = codes.length
+          ? codes.map(code => {
+              const checked = state.ui.filterAirports.includes(code) ? 'checked' : '';
+              const name = airports[code]?.name || '';
+              const shortName = name.length > 22 ? name.slice(0, 21) + '…' : name;
+              return `<label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-800 cursor-pointer"><input type="checkbox" value="${escapeHtml(code)}" ${checked} class="rounded border-slate-600 bg-slate-950 text-sky-500 focus:ring-sky-500" /><span class="truncate">${escapeHtml(code)}${shortName ? ' — ' + escapeHtml(shortName) : ''}</span></label>`;
+            }).join('')
+          : '<div class="text-[11px] text-slate-500 px-1 py-1">No airports</div>';
       }
-      airportSel.innerHTML = '<option value="all">All Airports</option>' +
-        codes.map(code => {
-          const name = airports[code]?.name || '';
-          const shortName = name.length > 22 ? name.slice(0, 21) + '…' : name;
-          return `<option value="${escapeHtml(code)}">${escapeHtml(code)}${shortName ? ' — ' + escapeHtml(shortName) : ''}</option>`;
+      const lblAirport = document.getElementById('lblFilterAirport');
+      if (lblAirport) lblAirport.textContent = state.ui.filterAirports.length ? `Airports (${state.ui.filterAirports.length})` : 'Airports (All)';
+
+      const haulList = document.getElementById('listFilterHaul');
+      if (haulList) {
+        const haulOpts = [
+          ['short', 'Short (<1,000 km)'],
+          ['medium', 'Medium (1k–2,499 km)'],
+          ['mid-long', 'Mid-Long (2.5k–4,999 km)'],
+          ['long', 'Long (5k–7,999 km)'],
+          ['ultra-long', 'Ultra-Long (≥8,000 km)']
+        ];
+        haulList.innerHTML = haulOpts.map(([val, label]) => {
+          const checked = state.ui.filterHauls.includes(val) ? 'checked' : '';
+          return `<label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-800 cursor-pointer"><input type="checkbox" value="${val}" ${checked} class="rounded border-slate-600 bg-slate-950 text-sky-500 focus:ring-sky-500" /><span class="truncate">${label}</span></label>`;
         }).join('');
-      airportSel.value = state.ui.filterAirport;
-    }
+      }
+      const lblHaul = document.getElementById('lblFilterHaul');
+      if (lblHaul) lblHaul.textContent = state.ui.filterHauls.length ? `Haul (${state.ui.filterHauls.length})` : 'Haul (All)';
 
-    const resetBtn = document.getElementById('btnResetFilters');
-    if (resetBtn) {
-      const hasActiveFilter = Boolean((state.ui.searchQuery || '').trim()) || state.ui.filterCountry !== 'all' || state.ui.filterAirport !== 'all' || state.ui.filterHaul !== 'all';
-      resetBtn.classList.toggle('hidden', !hasActiveFilter);
-    }
+      const resetBtn = document.getElementById('btnResetFilters');
+      if (resetBtn) {
+        const hasActiveFilter = Boolean((state.ui.searchQuery || '').trim()) || state.ui.filterCountries.length > 0 || state.ui.filterAirports.length > 0 || state.ui.filterHauls.length > 0;
+        resetBtn.classList.toggle('hidden', !hasActiveFilter);
+      }
 
     const hasSamples = state.flights.some(f => f.isSample);
       const sb = document.getElementById('sampleBanner');
@@ -1251,7 +1307,7 @@
           showTooltip(event, `
             <div class="font-semibold text-sky-400">${d.from.code} ⇄ ${d.to.code}</div>
             <div class="text-slate-300 mt-0.5">${escapeHtml(d.from.city)} — ${escapeHtml(d.to.city)}</div>
-            <div class="font-mono text-[11px] text-slate-400 mt-1">${d.km.toLocaleString()} km • ${d.flights.length} flight${d.flights.length > 1 ? 's' : ''}</div>
+            <div class="font-mono text-[11px] text-slate-400 mt-1">${d.km.toLocaleString()} km</div>
           `);
         })
         .on('mousemove', moveTooltip)
@@ -1619,7 +1675,25 @@
         return;
       }
 
-      container.innerHTML = filtered.map(f => {
+      const groups = [];
+      const groupMap = new Map();
+      filtered.forEach(f => {
+        const key = [f.from, f.to].sort().join('--');
+        if (!groupMap.has(key)) {
+          const g = { key, flights: [], first: f, hasAB: false, hasBA: false };
+          groupMap.set(key, g);
+          groups.push(g);
+        }
+        const g = groupMap.get(key);
+        g.flights.push(f);
+        if (f.from === g.first.from && f.to === g.first.to) g.hasAB = true;
+        if (f.from === g.first.to && f.to === g.first.from) g.hasBA = true;
+      });
+
+      container.innerHTML = groups.map(g => {
+        const f = g.first;
+        const isRoundTrip = g.hasAB && g.hasBA;
+        const idsAttr = g.flights.map(x => x.id).join(',');
         const a1 = airports[f.from], a2 = airports[f.to];
         const km = haversineKm(a1, a2);
         const color = getHaulColor(km);
@@ -1634,21 +1708,22 @@
                 ${countryCodeToFlagHtml(a1?.country)}
                 <span class="font-mono font-bold text-sm text-sky-400 shrink-0">${f.from}</span>
                 <span class="text-[11px] text-slate-300 truncate" title="${escapeHtml(a1?.name || '')}">${escapeHtml(a1?.name || '')}</span>
-                
-                
               </div>
-              <button data-delete-id="${f.id}" title="Delete route" class="opacity-60 group-hover:opacity-100 p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition">
+              <button data-delete-ids="${escapeHtml(idsAttr)}" title="${isRoundTrip ? 'Delete round-trip' : 'Delete route'}" class="opacity-60 group-hover:opacity-100 p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition">
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
             </div>
             <div class="flex items-center gap-1.5 min-w-0 mt-1 pl-0.5">
-              <span class="text-slate-500 text-xs shrink-0">→</span>
+              <span class="text-slate-500 text-xs shrink-0">${isRoundTrip ? '⇄' : '→'}</span>
               ${countryCodeToFlagHtml(a2?.country)}
               <span class="font-mono font-bold text-sm text-sky-400 shrink-0">${f.to}</span>
               <span class="text-[11px] text-slate-300 truncate" title="${escapeHtml(a2?.name || '')}">${escapeHtml(a2?.name || '')}</span>
             </div>
             <div class="mt-1.5 pt-1.5 border-t border-slate-800/70 flex items-center justify-between text-[11px] font-mono">
-              <span style="color:${color}">${km.toLocaleString()} km</span>
+              <div class="flex items-center gap-1.5">
+                <span style="color:${color}">${km.toLocaleString()} km</span>
+                ${isRoundTrip ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[10px] font-sans font-medium leading-none">Round trip</span>' : ''}
+              </div>
               <span class="text-slate-400">~${estTime}</span>
             </div>
           </div>
@@ -1896,7 +1971,7 @@ window.addEventListener('message', (e) => {
         '    </div>',
         '    <div id="mapViewport" class="flex-1 relative overflow-hidden">',
         '      <svg id="worldSvg" class="map-svg"></svg>',
-        '      <div id="mapLoading">', '        <div class="flex items-center gap-2 text-slate-300 text-xs" style="flex-direction:column"><div class="spinner"></div><span>Loading routes &amp; world atlas...</span></div>', '      </div>', '      <div class="toolbar-bl">', '        <div class="seg-group">', '          <button data-proj="naturalEarth1" class="proj-btn' + (projectionMode === 'naturalEarth1' ? ' active' : '') + '">Flat</button>', '          <button data-proj="orthographic" class="proj-btn' + (projectionMode === 'orthographic' ? ' active' : '') + '">3D Globe</button>', '        </div>', '        <button id="btnToggleTags" class="ctrl-btn' + (showTags ? ' active-sky' : '') + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg><span>Airport Tags</span></button>', '        <button id="btnTogglePlanes" class="ctrl-btn active-emerald"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg><span class="sm-only">Live Planes</span></button>', '      </div>', '      <div class="toolbar-br">', '        <button id="btnZoomIn" title="Zoom In" class="zoom-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>', '        <button id="btnZoomOut" title="Zoom Out" class="zoom-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg></button>', '        <button id="btnZoomReset" title="Reset View" class="zoom-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>', '      </div>', '      <div id="mapLegend" class="map-legend sm-flex">', '        <span class="flex items-center gap-1"><span style="display:inline-block;width:10px;height:2px;background:#34d399;border-radius:2px"></span> Short</span>', '        <span class="flex items-center gap-1"><span style="display:inline-block;width:10px;height:2px;background:#22d3ee;border-radius:2px"></span> Medium</span>', '        <span class="flex items-center gap-1"><span style="display:inline-block;width:10px;height:2px;background:#c084fc;border-radius:2px"></span> Mid-Long</span>', '        <span class="flex items-center gap-1"><span style="display:inline-block;width:10px;height:2px;background:#fbbf24;border-radius:2px"></span> Long</span>', '        <span class="flex items-center gap-1"><span style="display:inline-block;width:10px;height:2px;background:#fb7185;border-radius:2px"></span> Ultra-Long</span>', '        <span class="leg-div"><span class="text-slate-400">Country:</span><span class="leg-bar" style="background:linear-gradient(to right, #172554, #1e40af, #2563eb, #0ea5e9, #67e8f9)"></span></span>', '        <span class="leg-div"><span class="text-slate-400">Airport:</span><span class="leg-bar" style="background:linear-gradient(to right, #fef08a, #fcd34d, #fb923c, #f43f5e, #be123c)"></span></span>', '      </div>', '      <div id="mapTooltip" class="hidden"></div>', '      <div id="airportCard" class="hidden">', '        <div class="flex items-start justify-between gap-2">', '          <div>', '            <div class="flex items-center gap-2"><span id="acCode" class="ac-badge font-mono"></span><span id="acCountry" class="text-[11px] text-slate-400 inline-flex items-center gap-1"></span></div>', '            <h3 id="acName" class="font-semibold text-xs mt-1" style="margin-bottom:2px;font-size:14px"></h3>', '            <p id="acCity" class="text-xs text-slate-400" style="margin:0"></p>', '          </div>', '          <button id="btnCloseAirportCard" class="ac-close" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>', '        </div>', '        <div class="ac-meta"><span class="text-slate-400">Routes flown</span><span id="acCount" class="font-mono font-semibold text-sky-400">0</span></div>', '        <div id="acRoutes" class="scrollbar-thin"></div>',
+        '      <div id="mapLoading">', '        <div class="flex items-center gap-2 text-slate-300 text-xs" style="flex-direction:column"><div class="spinner"></div><span>Loading routes &amp; world atlas...</span></div>', '      </div>', '      <div class="toolbar-bl">', '        <div class="seg-group">', '          <button data-proj="naturalEarth1" class="proj-btn' + (projectionMode === 'naturalEarth1' ? ' active' : '') + '">Flat</button>', '          <button data-proj="orthographic" class="proj-btn' + (projectionMode === 'orthographic' ? ' active' : '') + '">3D Globe</button>', '        </div>', '        <button id="btnToggleTags" class="ctrl-btn' + (showTags ? ' active-sky' : '') + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg><span>Airport Tags</span></button>', '        <button id="btnTogglePlanes" class="ctrl-btn active-emerald"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg><span class="sm-only">Live Planes</span></button>', '      </div>', '      <div class="toolbar-br">', '        <button id="btnZoomIn" title="Zoom In" class="zoom-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>', '        <button id="btnZoomOut" title="Zoom Out" class="zoom-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg></button>', '        <button id="btnZoomReset" title="Reset View" class="zoom-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>', '      </div>', '      <div id="mapLegend" class="map-legend sm-flex">', '        <span class="flex items-center gap-1"><span id="legendColorShort" style="display:inline-block;width:10px;height:2px;background:#16a34a;border-radius:2px"></span> Short</span>', '        <span class="flex items-center gap-1"><span id="legendColorMedium" style="display:inline-block;width:10px;height:2px;background:#a3e635;border-radius:2px"></span> Medium</span>', '        <span class="flex items-center gap-1"><span style="display:inline-block;width:10px;height:2px;background:#c084fc;border-radius:2px"></span> Mid-Long</span>', '        <span class="flex items-center gap-1"><span style="display:inline-block;width:10px;height:2px;background:#fbbf24;border-radius:2px"></span> Long</span>', '        <span class="flex items-center gap-1"><span style="display:inline-block;width:10px;height:2px;background:#fb7185;border-radius:2px"></span> Ultra-Long</span>', '        <span class="leg-div"><span class="text-slate-400">Country:</span><span class="leg-bar" style="background:linear-gradient(to right, #172554, #1e40af, #2563eb, #0ea5e9, #67e8f9)"></span></span>', '        <span class="leg-div"><span class="text-slate-400">Airport:</span><span class="leg-bar" style="background:linear-gradient(to right, #fef08a, #fcd34d, #fb923c, #f43f5e, #be123c)"></span></span>', '      </div>', '      <div id="mapTooltip" class="hidden"></div>', '      <div id="airportCard" class="hidden">', '        <div class="flex items-start justify-between gap-2">', '          <div>', '            <div class="flex items-center gap-2"><span id="acCode" class="ac-badge font-mono"></span><span id="acCountry" class="text-[11px] text-slate-400 inline-flex items-center gap-1"></span></div>', '            <h3 id="acName" class="font-semibold text-xs mt-1" style="margin-bottom:2px;font-size:14px"></h3>', '            <p id="acCity" class="text-xs text-slate-400" style="margin:0"></p>', '          </div>', '          <button id="btnCloseAirportCard" class="ac-close" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>', '        </div>', '        <div class="ac-meta"><span class="text-slate-400">Routes flown</span><span id="acCount" class="font-mono font-semibold text-sky-400">0</span></div>', '        <div id="acRoutes" class="scrollbar-thin"></div>',
         '      </div>',
         '    </div>',
         '  </main>',
@@ -1909,7 +1984,7 @@ window.addEventListener('message', (e) => {
         '    const state = { projection: STATIC_CONFIG.projection, showTags: STATIC_CONFIG.showTags, showPlanes: true, theme: STATIC_CONFIG.theme, worldData: null, currentZoom: null, globeRotate: [-100, -25], globeScale: null };',
         '    function escapeHtml(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\x27/g, "&#39;"); }',
         '    function haversineKm(a, b) { if (!a || !b) return 0; const R = 6371, dLat = (b.lat - a.lat) * Math.PI / 180, dLon = (b.lng - a.lng) * Math.PI / 180, l1 = a.lat * Math.PI / 180, l2 = b.lat * Math.PI / 180; const x = Math.sin(dLat / 2) ** 2 + Math.cos(l1) * Math.cos(l2) * Math.sin(dLon / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(x))); }',
-        '    function getHaulColor(km) { return km < 1000 ? "#34d399" : (km < 2500 ? "#22d3ee" : (km < 5000 ? "#c084fc" : (km < 8000 ? "#fbbf24" : "#fb7185"))); }',
+        '    function getHaulColor(km, isDark = (state.theme === "dark")) { if (km < 1000) return isDark ? "#16a34a" : "#34d399"; if (km < 2500) return isDark ? "#a3e635" : "#22d3ee"; if (km < 5000) return "#c084fc"; if (km < 8000) return "#fbbf24"; return "#fb7185"; }',
         '    function getFlagUrl(iso2) { return (!iso2 || iso2.length !== 2 || !/^[A-Za-z]{2}$/.test(iso2)) ? "" : FLAG_BASE + iso2.toLowerCase() + ".png"; }',
         '    function getAirportFreqColor(count, maxCount, isDark) { if (!count || count <= 0) return "#94a3b8"; const ratio = maxCount <= 1 ? 0.5 : Math.min(1, Math.max(0, Math.log(count) / Math.log(maxCount))); return isDark ? d3.interpolateRgbBasis(["#fef08a", "#fcd34d", "#fb923c", "#f43f5e", "#be123c"])(ratio) : d3.interpolateRgbBasis(["#fde047", "#f59e0b", "#ea580c", "#e11d48", "#881337"])(ratio); }',
         '    function getCountryBlueFill(count, maxCount, isDark) { if (!count || count <= 0) return isDark ? "#162238" : "#f1f5f9"; const ratio = maxCount <= 1 ? 0.55 : Math.min(1, Math.max(0, Math.log1p(count) / Math.log1p(maxCount))); return isDark ? d3.interpolateRgbBasis(["#172554", "#1e40af", "#2563eb", "#0ea5e9", "#67e8f9"])(ratio) : d3.interpolateRgbBasis(["#dbeafe", "#93c5fd", "#3b82f6", "#1d4ed8", "#1e3a8a"])(ratio); }',
@@ -1925,7 +2000,7 @@ window.addEventListener('message', (e) => {
         '    function hideTooltip() { document.getElementById("mapTooltip").classList.add("hidden"); }',
         '    function handleAirportClick(ap) { document.getElementById("acCode").textContent = ap.code; const fu = getFlagUrl(ap.country); document.getElementById("acCountry").innerHTML = (fu ? "<img src=\\x22" + fu + "\\x22 alt=\\x22" + escapeHtml(ap.country) + "\\x22 class=\\x22inline-block w-4 h-3 object-cover rounded-[2px]\\x22>" : "") + "<span>" + escapeHtml(ap.country) + "</span>"; document.getElementById("acName").textContent = ap.name; document.getElementById("acCity").textContent = ap.city; const matching = computeRouteData().filter(r => r.from.code === ap.code || r.to.code === ap.code); document.getElementById("acCount").textContent = matching.length; const list = document.getElementById("acRoutes"); list.innerHTML = matching.length === 0 ? "<div class=\\x22text-slate-500\\x22>No routes</div>" : matching.map(r => { const dirs = [], seen = new Set(); r.flights.forEach(f => { const dk = f.from + "-" + f.to; if (!seen.has(dk)) { seen.add(dk); dirs.push({ from: f.from, to: f.to }); } }); return dirs.map(d => "<div class=\\x22flex items-center justify-between px-2 py-1 rounded bg-slate-950/60 border border-slate-800\\x22><span class=\\x22font-mono font-semibold text-sky-300\\x22>" + escapeHtml(d.from) + " - " + escapeHtml(d.to) + "</span><span class=\\x22font-mono text-slate-400 text-[11px]\\x22>" + r.km.toLocaleString() + " km</span></div>").join(""); }).join(""); document.getElementById("airportCard").classList.remove("hidden"); }',
         '    function updateAirportTagLayout(k) { if (!state.showTags) return; const vp = document.getElementById("mapViewport"), vw = vp.clientWidth || 800, vh = vp.clientHeight || 500, t = state.projection === "orthographic" ? d3.zoomIdentity : state.currentZoom, inv = 1 / k, tagW = 52, tagH = 16; const routeAngles = new Map(); activeArcData.forEach(r => { const p1 = projection([r.from.lng, r.from.lat]), p2 = projection([r.to.lng, r.to.lat]); if (!p1 || !p2) return; const dx = p2[0] - p1[0], dy = p2[1] - p1[1], a1 = Math.atan2(dy, dx), a2 = Math.atan2(-dy, -dx); if (!routeAngles.has(r.from.code)) routeAngles.set(r.from.code, []); if (!routeAngles.has(r.to.code)) routeAngles.set(r.to.code, []); routeAngles.get(r.from.code).push(a1); routeAngles.get(r.to.code).push(a2); }); const placed = [], dots = []; gAirports.selectAll(".airport-group").each(d => { if (d && d.pt) dots.push({ code: d.code, sx: t.applyX(d.pt[0]), sy: t.applyY(d.pt[1]) }); }); const cands = [{ ox: 9, oy: -8, ang: 0 }, { ox: -tagW - 9, oy: -8, ang: Math.PI }, { ox: -tagW / 2, oy: -tagH - 9, ang: -Math.PI / 2 }, { ox: -tagW / 2, oy: 10, ang: Math.PI / 2 }, { ox: 8, oy: -tagH - 7, ang: -Math.PI / 4 }, { ox: 8, oy: 8, ang: Math.PI / 4 }, { ox: -tagW - 8, oy: -tagH - 7, ang: -3 * Math.PI / 4 }, { ox: -tagW - 8, oy: 8, ang: 3 * Math.PI / 4 }]; gAirports.selectAll(".airport-group").each(function(d) { if (!d || !d.pt) return; const sx = t.applyX(d.pt[0]), sy = t.applyY(d.pt[1]), angles = routeAngles.get(d.code) || []; let best = cands[0], bestScore = Infinity; for (const c of cands) { const bx = sx + c.ox, by = sy + c.oy; let score = 0; if (bx < 6 || bx + tagW > vw - 6 || by < 36 || by + tagH > vh - 40) score += 5000; for (const pb of placed) { const ox = Math.max(0, Math.min(bx + tagW, pb.x + tagW) - Math.max(bx, pb.x)), oy = Math.max(0, Math.min(by + tagH, pb.y + tagH) - Math.max(by, pb.y)); if (ox > 0 && oy > 0) score += ox * oy * 12; } for (const ds of dots) { if (ds.code !== d.code && ds.sx >= bx - 5 && ds.sx <= bx + tagW + 5 && ds.sy >= by - 5 && ds.sy <= by + tagH + 5) score += 800; } for (const ra of angles) { let diff = Math.abs(c.ang - ra); if (diff > Math.PI) diff = 2 * Math.PI - diff; if (diff < 0.65) score += (0.65 - diff) * 350; } if (score < bestScore) { bestScore = score; best = c; } } placed.push({ x: sx + best.ox, y: sy + best.oy }); d3.select(this).select(".airport-tag").attr("transform", "translate(" + (best.ox * inv) + "," + (best.oy * inv) + ") scale(" + inv + ")"); }); }',
-        '    function renderMapGeometry() { if (!state.worldData || !projection) return; if (state.projection === "orthographic") projection.rotate(state.globeRotate); const isDark = state.theme === "dark", k = state.projection === "orthographic" ? 1 : state.currentZoom.k, routes = computeRouteData(), countryCounts = computeCountryRouteCounts(routes), maxCC = Math.max(1, ...Array.from(countryCounts.values())); gOcean.selectAll("path").data([{ type: "Sphere" }]).join("path").attr("d", pathGen).attr("fill", isDark ? "#071124" : "#e0f2fe").attr("stroke", isDark ? "#1e293b" : "#bae6fd").attr("stroke-width", 1.2); gGraticule.selectAll("path").data([d3.geoGraticule10()]).join("path").attr("d", pathGen).attr("fill", "none").attr("stroke", isDark ? "rgba(51,65,85,0.35)" : "rgba(148,163,184,0.3)").attr("stroke-width", 0.6 / k); gLand.selectAll("path").data(state.worldData.features).join("path").attr("class", "country-path").attr("d", pathGen).attr("fill", d => getCountryBlueFill(countryCounts.get(String(d.id || "").padStart(3, "0")) || 0, maxCC, isDark)).attr("stroke", isDark ? "#273854" : "#cbd5e1").attr("stroke-width", 0.6 / k).on("mouseenter", (e, d) => { const cnt = countryCounts.get(String(d.id || "").padStart(3, "0")) || 0; if (cnt > 0) showTooltip(e, "<div class=\\x22font-semibold text-sky-400\\x22>" + escapeHtml(d.properties && d.properties.name || "Country") + "</div><div class=\\x22text-slate-300 text-[11px] mt-0.5\\x22>" + cnt + " route" + (cnt === 1 ? "" : "s") + " flown</div>"); }).on("mousemove", (e, d) => { if ((countryCounts.get(String(d.id || "").padStart(3, "0")) || 0) > 0) moveTooltip(e); }).on("mouseleave", hideTooltip); activeArcData = routes.map(r => ({ ...r, baseWidth: Math.min(4.2, 1.6 + (r.flights.length - 1) * 0.65) })); cachedLegs = []; activeArcData.forEach((r, i) => { const seen = new Set(); r.flights.forEach(f => { const dk = f.from + "-" + f.to; if (!seen.has(dk) && STATIC_AIRPORTS[f.from] && STATIC_AIRPORTS[f.to]) { seen.add(dk); cachedLegs.push({ key: r.key + "-" + dk, interp: d3.geoInterpolate([STATIC_AIRPORTS[f.from].lng, STATIC_AIRPORTS[f.from].lat], [STATIC_AIRPORTS[f.to].lng, STATIC_AIRPORTS[f.to].lat]), color: r.color, idx: i, phase: seen.size === 2 ? 0.5 : 0 }); } }); }); gRoutes.selectAll(".route-arc").data(activeArcData, d => d.key).join("path").attr("class", "route-arc").attr("d", d => buildRoutePath(d, k)).attr("stroke", d => d.color).attr("stroke-width", d => d.baseWidth / k).attr("stroke-opacity", 0.85).on("mouseenter", (e, d) => showTooltip(e, "<div class=\\x22font-semibold text-sky-400\\x22>" + d.from.code + " ⇄ " + d.to.code + "</div><div class=\\x22text-slate-300 mt-0.5\\x22>" + escapeHtml(d.from.city) + " — " + escapeHtml(d.to.city) + "</div><div class=\\x22font-mono text-[11px] text-slate-400 mt-1\\x22>" + d.km.toLocaleString() + " km • " + d.flights.length + " flight" + (d.flights.length > 1 ? "s" : "") + "</div>")).on("mousemove", moveTooltip).on("mouseleave", hideTooltip); const touched = new Map(); routes.forEach(r => { touched.set(r.from.code, (touched.get(r.from.code) || 0) + 1); if (r.to.code !== r.from.code) touched.set(r.to.code, (touched.get(r.to.code) || 0) + 1); }); const maxAC = Math.max(1, ...Array.from(touched.values())); const apList = Array.from(touched.keys()).map(c => STATIC_AIRPORTS[c]).filter(Boolean).map(a => { const pt = projection([a.lng, a.lat]), cnt = touched.get(a.code) || 0; return { ...a, pt, visible: pt && isPointVisible(a.lng, a.lat), count: cnt, freqColor: getAirportFreqColor(cnt, maxAC, isDark), radius: cnt > 0 ? Math.min(6.8, 3.6 + cnt * 0.5) : 3.5 }; }).filter(a => a.visible); const apGroups = gAirports.selectAll(".airport-group").data(apList, d => d.code).join(enter => { const g = enter.append("g").attr("class", "airport-group"); g.append("circle").attr("class", "pulse-ring").attr("fill", "none").attr("stroke", "#38bdf8").attr("stroke-width", 1.2); g.append("circle").attr("class", "airport-dot"); const tag = g.append("g").attr("class", "airport-tag"); tag.append("rect").attr("class", "airport-tag-rect"); tag.append("image").attr("class", "airport-tag-flag"); tag.append("text").attr("class", "airport-tag-text"); return g; }); apGroups.attr("transform", d => "translate(" + d.pt[0] + "," + d.pt[1] + ")").on("click", (e, d) => { e.stopPropagation(); handleAirportClick(d); }).on("mouseenter", (e, d) => showTooltip(e, "<div class=\\x22font-mono font-bold text-sky-400\\x22>" + d.code + " <span class=\\x22font-sans font-normal text-slate-300\\x22>" + escapeHtml(d.name) + "</span></div><div class=\\x22text-slate-400 text-[11px]\\x22>" + escapeHtml(d.city) + ", " + escapeHtml(d.country) + " • " + d.count + " route" + (d.count === 1 ? "" : "s") + "</div>")).on("mousemove", moveTooltip).on("mouseleave", hideTooltip); apGroups.select(".pulse-ring").attr("r", d => d.radius / k).attr("stroke", d => d.freqColor).attr("stroke-width", 1.2 / k); apGroups.select(".airport-dot").attr("r", d => d.radius / k).attr("fill", d => d.freqColor).attr("stroke", isDark ? "#020617" : "#ffffff").attr("stroke-width", 1.5 / k); apGroups.select(".airport-tag").attr("display", state.showTags ? null : "none"); apGroups.select(".airport-tag-rect").attr("x", 0).attr("y", 0).attr("width", 52).attr("height", 16).attr("fill", isDark ? "rgba(15,23,42,0.90)" : "rgba(255,255,255,0.94)").attr("stroke", d => d.freqColor).attr("stroke-opacity", 0.75).attr("stroke-width", 1); apGroups.select(".airport-tag-flag").attr("x", 4).attr("y", 3.5).attr("width", 12).attr("height", 9).attr("href", d => getFlagUrl(d.country)).attr("display", d => getFlagUrl(d.country) ? null : "none"); apGroups.select(".airport-tag-text").attr("x", d => getFlagUrl(d.country) ? 34 : 26).attr("y", 11.5).attr("text-anchor", "middle").attr("font-family", "JetBrains Mono, monospace").attr("font-size", "9.5px").attr("font-weight", "600").attr("fill", isDark ? "#e2e8f0" : "#0f172a").text(d => d.code); updateAirportTagLayout(k); }',
+        '    function renderMapGeometry() { if (!state.worldData || !projection) return; if (state.projection === "orthographic") projection.rotate(state.globeRotate); const isDark = state.theme === "dark", k = state.projection === "orthographic" ? 1 : state.currentZoom.k, routes = computeRouteData(), countryCounts = computeCountryRouteCounts(routes), maxCC = Math.max(1, ...Array.from(countryCounts.values())); gOcean.selectAll("path").data([{ type: "Sphere" }]).join("path").attr("d", pathGen).attr("fill", isDark ? "#071124" : "#e0f2fe").attr("stroke", isDark ? "#1e293b" : "#bae6fd").attr("stroke-width", 1.2); gGraticule.selectAll("path").data([d3.geoGraticule10()]).join("path").attr("d", pathGen).attr("fill", "none").attr("stroke", isDark ? "rgba(51,65,85,0.35)" : "rgba(148,163,184,0.3)").attr("stroke-width", 0.6 / k); gLand.selectAll("path").data(state.worldData.features).join("path").attr("class", "country-path").attr("d", pathGen).attr("fill", d => getCountryBlueFill(countryCounts.get(String(d.id || "").padStart(3, "0")) || 0, maxCC, isDark)).attr("stroke", isDark ? "#273854" : "#cbd5e1").attr("stroke-width", 0.6 / k).on("mouseenter", (e, d) => { const cnt = countryCounts.get(String(d.id || "").padStart(3, "0")) || 0; if (cnt > 0) showTooltip(e, "<div class=\\x22font-semibold text-sky-400\\x22>" + escapeHtml(d.properties && d.properties.name || "Country") + "</div><div class=\\x22text-slate-300 text-[11px] mt-0.5\\x22>" + cnt + " route" + (cnt === 1 ? "" : "s") + " flown</div>"); }).on("mousemove", (e, d) => { if ((countryCounts.get(String(d.id || "").padStart(3, "0")) || 0) > 0) moveTooltip(e); }).on("mouseleave", hideTooltip); activeArcData = routes.map(r => ({ ...r, baseWidth: Math.min(4.2, 1.6 + (r.flights.length - 1) * 0.65) })); cachedLegs = []; activeArcData.forEach((r, i) => { const seen = new Set(); r.flights.forEach(f => { const dk = f.from + "-" + f.to; if (!seen.has(dk) && STATIC_AIRPORTS[f.from] && STATIC_AIRPORTS[f.to]) { seen.add(dk); cachedLegs.push({ key: r.key + "-" + dk, interp: d3.geoInterpolate([STATIC_AIRPORTS[f.from].lng, STATIC_AIRPORTS[f.from].lat], [STATIC_AIRPORTS[f.to].lng, STATIC_AIRPORTS[f.to].lat]), color: r.color, idx: i, phase: seen.size === 2 ? 0.5 : 0 }); } }); }); gRoutes.selectAll(".route-arc").data(activeArcData, d => d.key).join("path").attr("class", "route-arc").attr("d", d => buildRoutePath(d, k)).attr("stroke", d => d.color).attr("stroke-width", d => d.baseWidth / k).attr("stroke-opacity", 0.85).on("mouseenter", (e, d) => showTooltip(e, "<div class=\\x22font-semibold text-sky-400\\x22>" + d.from.code + " ⇄ " + d.to.code + "</div><div class=\\x22text-slate-300 mt-0.5\\x22>" + escapeHtml(d.from.city) + " — " + escapeHtml(d.to.city) + "</div><div class=\\x22font-mono text-[11px] text-slate-400 mt-1\\x22>" + d.km.toLocaleString() + " km</div>")).on("mousemove", moveTooltip).on("mouseleave", hideTooltip); const touched = new Map(); routes.forEach(r => { touched.set(r.from.code, (touched.get(r.from.code) || 0) + 1); if (r.to.code !== r.from.code) touched.set(r.to.code, (touched.get(r.to.code) || 0) + 1); }); const maxAC = Math.max(1, ...Array.from(touched.values())); const apList = Array.from(touched.keys()).map(c => STATIC_AIRPORTS[c]).filter(Boolean).map(a => { const pt = projection([a.lng, a.lat]), cnt = touched.get(a.code) || 0; return { ...a, pt, visible: pt && isPointVisible(a.lng, a.lat), count: cnt, freqColor: getAirportFreqColor(cnt, maxAC, isDark), radius: cnt > 0 ? Math.min(6.8, 3.6 + cnt * 0.5) : 3.5 }; }).filter(a => a.visible); const apGroups = gAirports.selectAll(".airport-group").data(apList, d => d.code).join(enter => { const g = enter.append("g").attr("class", "airport-group"); g.append("circle").attr("class", "pulse-ring").attr("fill", "none").attr("stroke", "#38bdf8").attr("stroke-width", 1.2); g.append("circle").attr("class", "airport-dot"); const tag = g.append("g").attr("class", "airport-tag"); tag.append("rect").attr("class", "airport-tag-rect"); tag.append("image").attr("class", "airport-tag-flag"); tag.append("text").attr("class", "airport-tag-text"); return g; }); apGroups.attr("transform", d => "translate(" + d.pt[0] + "," + d.pt[1] + ")").on("click", (e, d) => { e.stopPropagation(); handleAirportClick(d); }).on("mouseenter", (e, d) => showTooltip(e, "<div class=\\x22font-mono font-bold text-sky-400\\x22>" + d.code + " <span class=\\x22font-sans font-normal text-slate-300\\x22>" + escapeHtml(d.name) + "</span></div><div class=\\x22text-slate-400 text-[11px]\\x22>" + escapeHtml(d.city) + ", " + escapeHtml(d.country) + " • " + d.count + " route" + (d.count === 1 ? "" : "s") + "</div>")).on("mousemove", moveTooltip).on("mouseleave", hideTooltip); apGroups.select(".pulse-ring").attr("r", d => d.radius / k).attr("stroke", d => d.freqColor).attr("stroke-width", 1.2 / k); apGroups.select(".airport-dot").attr("r", d => d.radius / k).attr("fill", d => d.freqColor).attr("stroke", isDark ? "#020617" : "#ffffff").attr("stroke-width", 1.5 / k); apGroups.select(".airport-tag").attr("display", state.showTags ? null : "none"); apGroups.select(".airport-tag-rect").attr("x", 0).attr("y", 0).attr("width", 52).attr("height", 16).attr("fill", isDark ? "rgba(15,23,42,0.90)" : "rgba(255,255,255,0.94)").attr("stroke", d => d.freqColor).attr("stroke-opacity", 0.75).attr("stroke-width", 1); apGroups.select(".airport-tag-flag").attr("x", 4).attr("y", 3.5).attr("width", 12).attr("height", 9).attr("href", d => getFlagUrl(d.country)).attr("display", d => getFlagUrl(d.country) ? null : "none"); apGroups.select(".airport-tag-text").attr("x", d => getFlagUrl(d.country) ? 34 : 26).attr("y", 11.5).attr("text-anchor", "middle").attr("font-family", "JetBrains Mono, monospace").attr("font-size", "9.5px").attr("font-weight", "600").attr("fill", isDark ? "#e2e8f0" : "#0f172a").text(d => d.code); updateAirportTagLayout(k); }',
         '    function startPlaneAnimation() { if (planeAnimFrame) cancelAnimationFrame(planeAnimFrame); const pPath = "M0,-6 L1.6,-1.5 L6,1 L6,2.5 L1.6,1.2 L1.6,4.5 L3,5.6 L3,6.8 L0,6 L-3,6.8 L-3,5.6 L-1.6,4.5 L-1.6,1.2 L-6,2.5 L-6,1 L-1.6,-1.5 Z", nodes = new Map(); function tick(now) { if (!document.hidden) { if (state.showPlanes && projection && cachedLegs.length > 0) { planesCleared = false; const k = state.projection === "orthographic" ? 1 : state.currentZoom.k, sc = 0.85 / k, gNode = gPlanes.node(), live = new Set(); for (let i = 0; i < cachedLegs.length; i++) { const leg = cachedLegs[i]; live.add(leg.key); const speed = 0.00018 + (leg.idx % 3) * 0.00004, t = ((now * speed) + leg.idx * 0.27 + leg.phase) % 1, pos = leg.interp(t), p1 = projection(pos); let el = nodes.get(leg.key); if (p1 && isPointVisible(pos[0], pos[1])) { const p2 = projection(leg.interp(Math.min(1, t + 0.01))), angle = p2 ? (Math.atan2(p2[1] - p1[1], p2[0] - p1[0]) * 180 / Math.PI + 90) : 0; if ((!el || el.parentNode !== gNode) && gNode) { el = document.createElementNS("http://www.w3.org/2000/svg", "path"); el.setAttribute("class", "plane-marker pointer-events-none"); el.setAttribute("d", pPath); gNode.appendChild(el); nodes.set(leg.key, el); } if (el) { el.setAttribute("display", "inline"); el.setAttribute("fill", leg.color); el.setAttribute("transform", "translate(" + p1[0] + "," + p1[1] + ") rotate(" + angle + ") scale(" + sc + ")"); } } else if (el) { el.setAttribute("display", "none"); } } for (const [kk, el] of nodes.entries()) { if (!live.has(kk)) { el.remove(); nodes.delete(kk); } } } else if (!planesCleared) { gPlanes.selectAll("path.plane-marker").remove(); nodes.clear(); planesCleared = true; } } planeAnimFrame = requestAnimationFrame(tick); } planeAnimFrame = requestAnimationFrame(tick); }',
         '    function initMap() { if (typeof d3 === "undefined" || typeof topojson === "undefined") { document.getElementById("mapLoading").innerHTML = "<div class=\\x22error-box\\x22><strong>Unable to load map</strong><p>D3/TopoJSON CDN library failed to load.</p></div>"; return; } state.currentZoom = d3.zoomIdentity; svg = d3.select("#worldSvg"); svg.selectAll("*").remove(); const defs = svg.append("defs"), glow = defs.append("filter").attr("id", "arcGlow").attr("x", "-20%").attr("y", "-20%").attr("width", "140%").attr("height", "140%"); glow.append("feGaussianBlur").attr("stdDeviation", "2").attr("result", "blur"); const merge = glow.append("feMerge"); merge.append("feMergeNode").attr("in", "blur"); merge.append("feMergeNode").attr("in", "SourceGraphic"); const mapRoot = svg.append("g").attr("class", "map-root"); gOcean = mapRoot.append("g"); gGraticule = mapRoot.append("g"); gLand = mapRoot.append("g"); gRoutes = mapRoot.append("g"); gPlanes = mapRoot.append("g"); gAirports = mapRoot.append("g"); zoomBehavior = d3.zoom().scaleExtent([0.8, 12]).filter(e => state.projection !== "orthographic" && !e.ctrlKey && !e.button).on("zoom", e => { if (state.projection === "orthographic") return; state.currentZoom = e.transform; mapRoot.attr("transform", e.transform); const k = e.transform.k; gGraticule.selectAll("path").attr("stroke-width", 0.6 / k); gLand.selectAll("path").attr("stroke-width", 0.6 / k); gRoutes.selectAll(".route-arc").attr("stroke-width", d => d.baseWidth / k); gAirports.selectAll(".pulse-ring").attr("r", d => d.radius / k).attr("stroke-width", 1.2 / k); gAirports.selectAll(".airport-dot").attr("r", d => d.radius / k).attr("stroke-width", 1.5 / k); updateAirportTagLayout(k); }); const dragGlobe = d3.drag().filter(() => state.projection === "orthographic").on("drag", e => { if (state.projection !== "orthographic") return; const k = 75 / projection.scale(); state.globeRotate[0] += e.dx * k; state.globeRotate[1] = Math.max(-80, Math.min(80, state.globeRotate[1] - e.dy * k)); renderMapGeometry(); }); svg.call(zoomBehavior); svg.call(dragGlobe); svg.on("wheel.globe", e => { if (state.projection !== "orthographic") return; e.preventDefault(); const f = e.deltaY < 0 ? 1.12 : 0.89, cur = state.globeScale || projection.scale(); state.globeScale = Math.max(120, Math.min(1800, cur * f)); projection.scale(state.globeScale); renderMapGeometry(); }, { passive: false }); svg.on("click", () => document.getElementById("airportCard").classList.add("hidden")); const isHttp = location.protocol === "http:" || location.protocol === "https:"; const routesPromise = isHttp ? fetch("./routes.json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).catch(() => EMBEDDED_DATA) : Promise.resolve(EMBEDDED_DATA); Promise.all([routesPromise, fetch(WORLD_ATLAS_URL).then(r => r.ok ? r.json() : null).catch(() => null)]).then(([data, world]) => { const resolved = (data && Array.isArray(data.flights)) ? data : EMBEDDED_DATA; STATIC_FLIGHTS = Array.isArray(resolved && resolved.flights) ? resolved.flights : []; STATIC_AIRPORTS = (resolved && resolved.airports && typeof resolved.airports === "object") ? resolved.airports : {}; state.worldData = world && world.objects && world.objects.countries ? topojson.feature(world, world.objects.countries) : { type: "FeatureCollection", features: [] }; document.getElementById("mapLoading").classList.add("hidden"); updateStats(); setupProjection(); renderMapGeometry(); startPlaneAnimation(); }).catch(() => { document.getElementById("mapLoading").innerHTML = "<div class=\\x22error-box\\x22><strong>Unable to load map</strong><p>Could not initialize flight routes data.</p></div>"; }); new ResizeObserver(() => { if (state.worldData) { setupProjection(); renderMapGeometry(); } }).observe(document.getElementById("mapViewport")); }',
         '    window.addEventListener("DOMContentLoaded", () => {', '      initMap();', '      document.querySelectorAll(".proj-btn").forEach(btn => btn.addEventListener("click", () => { state.projection = btn.dataset.proj; document.querySelectorAll(".proj-btn").forEach(b => b.classList.toggle("active", b.dataset.proj === state.projection)); setupProjection(); renderMapGeometry(); }));', '      document.getElementById("btnToggleTags").addEventListener("click", () => { state.showTags = !state.showTags; document.getElementById("btnToggleTags").classList.toggle("active-sky", state.showTags); renderMapGeometry(); });', '      document.getElementById("btnTogglePlanes").addEventListener("click", () => { state.showPlanes = !state.showPlanes; document.getElementById("btnTogglePlanes").classList.toggle("active-emerald", state.showPlanes); });', '      document.getElementById("btnZoomIn").addEventListener("click", () => { if (state.projection === "orthographic") { state.globeScale = Math.min(1800, (state.globeScale || projection.scale()) * 1.25); projection.scale(state.globeScale); renderMapGeometry(); } else { svg.transition().duration(250).call(zoomBehavior.scaleBy, 1.4); } });', '      document.getElementById("btnZoomOut").addEventListener("click", () => { if (state.projection === "orthographic") { state.globeScale = Math.max(120, (state.globeScale || projection.scale()) * 0.8); projection.scale(state.globeScale); renderMapGeometry(); } else { svg.transition().duration(250).call(zoomBehavior.scaleBy, 0.7); } });', '      document.getElementById("btnZoomReset").addEventListener("click", () => { if (state.projection === "orthographic") { state.globeRotate = [-100, -25]; state.globeScale = null; setupProjection(); renderMapGeometry(); } else { svg.transition().duration(300).call(zoomBehavior.transform, d3.zoomIdentity); } });', '      document.getElementById("btnCloseAirportCard").addEventListener("click", () => document.getElementById("airportCard").classList.add("hidden"));',
@@ -1969,6 +2044,11 @@ window.addEventListener('message', (e) => {
         icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
         lucide.createIcons();
       }
+      const legShort = document.getElementById('legendColorShort');
+      const legMed = document.getElementById('legendColorMedium');
+      if (legShort) legShort.style.background = isDark ? '#16a34a' : '#34d399';
+      if (legMed) legMed.style.background = isDark ? '#a3e635' : '#22d3ee';
+      renderFlightList();
       renderMapGeometry();
       saveState();
     }
@@ -2139,38 +2219,76 @@ window.addEventListener('message', (e) => {
         renderMapGeometry();
       });
 
-      document.getElementById('filterCountry').addEventListener('change', e => {
-    state.ui.filterCountry = e.target.value;
-    updateStatsAndFilters();
-    renderFlightList();
-    renderMapGeometry();
-  });
+      const filterConfigs = [
+        { wrap: 'filterCountryWrap', btn: 'btnFilterCountry', pop: 'popFilterCountry', list: 'listFilterCountry', clear: 'clearFilterCountry', key: 'filterCountries' },
+        { wrap: 'filterAirportWrap', btn: 'btnFilterAirport', pop: 'popFilterAirport', list: 'listFilterAirport', clear: 'clearFilterAirport', key: 'filterAirports' },
+        { wrap: 'filterHaulWrap', btn: 'btnFilterHaul', pop: 'popFilterHaul', list: 'listFilterHaul', clear: 'clearFilterHaul', key: 'filterHauls' },
+      ];
+      const closeAllFilterPopovers = () => {
+        filterConfigs.forEach(c => {
+          const p = document.getElementById(c.pop);
+          if (p) p.classList.add('hidden');
+        });
+      };
+      filterConfigs.forEach(c => {
+        const btn = document.getElementById(c.btn);
+        const pop = document.getElementById(c.pop);
+        const list = document.getElementById(c.list);
+        const clearBtn = document.getElementById(c.clear);
+        if (btn && pop) {
+          btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const willOpen = pop.classList.contains('hidden');
+            closeAllFilterPopovers();
+            if (willOpen) pop.classList.remove('hidden');
+          });
+        }
+        if (pop) {
+          pop.addEventListener('click', e => e.stopPropagation());
+        }
+        if (list) {
+          list.addEventListener('change', e => {
+            const cb = e.target;
+            if (!cb || cb.type !== 'checkbox') return;
+            const val = cb.value;
+            const arr = state.ui[c.key];
+            if (cb.checked) {
+              if (!arr.includes(val)) arr.push(val);
+            } else {
+              state.ui[c.key] = arr.filter(x => x !== val);
+            }
+            updateStatsAndFilters();
+            renderFlightList();
+            renderMapGeometry();
+          });
+        }
+        if (clearBtn) {
+          clearBtn.addEventListener('click', () => {
+            state.ui[c.key] = [];
+            updateStatsAndFilters();
+            renderFlightList();
+            renderMapGeometry();
+          });
+        }
+      });
+      document.addEventListener('click', e => {
+        if (!e.target.closest('#filterCountryWrap, #filterAirportWrap, #filterHaulWrap')) {
+          closeAllFilterPopovers();
+        }
+      });
 
-  document.getElementById('filterAirport').addEventListener('change', e => {
-    state.ui.filterAirport = e.target.value;
-    updateStatsAndFilters();
-    renderFlightList();
-    renderMapGeometry();
-  });
+      document.getElementById('sortFlights').addEventListener('change', e => {
+        state.ui.sortBy = e.target.value;
+        renderFlightList();
+      });
 
-  document.getElementById('sortFlights').addEventListener('change', e => {
-    state.ui.sortBy = e.target.value;
-    renderFlightList();
-  });
-
-  document.getElementById('btnResetFilters').addEventListener('click', () => {
-    state.ui.searchQuery = '';
-    state.ui.filterCountry = 'all';
-    state.ui.filterAirport = 'all';
-    state.ui.filterHaul = 'all';
-    document.getElementById('searchFlights').value = '';
-    updateStatsAndFilters();
-    renderFlightList();
-    renderMapGeometry();
-  });
-
-  document.getElementById('filterHaul').addEventListener('change', e => {
-        state.ui.filterHaul = e.target.value;
+      document.getElementById('btnResetFilters').addEventListener('click', () => {
+        state.ui.searchQuery = '';
+        state.ui.filterCountries = [];
+        state.ui.filterAirports = [];
+        state.ui.filterHauls = [];
+        document.getElementById('searchFlights').value = '';
+        closeAllFilterPopovers();
         updateStatsAndFilters();
         renderFlightList();
         renderMapGeometry();
@@ -2188,12 +2306,14 @@ window.addEventListener('message', (e) => {
       });
 
       document.getElementById('flightList').addEventListener('click', e => {
-        const btn = e.target.closest('[data-delete-id]');
+        const btn = e.target.closest('[data-delete-ids], [data-delete-id]');
         if (!btn) return;
-        const id = btn.dataset.deleteId;
-        state.flights = state.flights.filter(f => f.id !== id);
+        const ids = (btn.dataset.deleteIds || btn.dataset.deleteId || '').split(',').map(s => s.trim()).filter(Boolean);
+        if (ids.length === 0) return;
+        const idSet = new Set(ids);
+        state.flights = state.flights.filter(f => !idSet.has(f.id));
         refreshAll();
-        showToast('Flight removed');
+        showToast(ids.length > 1 ? 'Round-trip removed' : 'Flight removed');
       });
 
       document.getElementById('btnToggleCustomAirport').addEventListener('click', () => {
@@ -2238,6 +2358,20 @@ window.addEventListener('message', (e) => {
         }
         const notes = document.getElementById('inputNotes').value.trim();
         const rt = document.getElementById('inputRoundTrip').checked;
+        const errEl = document.getElementById('addFormError');
+        const hasExact = state.flights.some(f => f.from === from && f.to === to);
+        if (hasExact) {
+          errEl.textContent = `This route (${from} → ${to}) already exists in your log.`;
+          errEl.classList.remove('hidden');
+          return;
+        }
+        const hasReverse = state.flights.some(f => f.from === to && f.to === from);
+        if (rt && hasReverse) {
+          errEl.textContent = `This route overlaps with an existing flight between ${from} and ${to}.`;
+          errEl.classList.remove('hidden');
+          return;
+        }
+        errEl.classList.add('hidden');
 
         state.flights.push({ id: `flt-${Date.now()}`, from, to, date: '', airline: '', flightNo: '', notes, isSample: false });
         if (rt) {
@@ -2246,7 +2380,7 @@ window.addEventListener('message', (e) => {
         document.getElementById('addFlightModal').classList.add('hidden');
         document.getElementById('addFlightForm').reset();
         refreshAll();
-        showToast(rt ? `Added round-trip ${from} ⇄ ${to}` : `Added flight ${from} → ${to}`);
+        showToast(rt ? `Added round-trip ${from} ⇄ ${to}` : (hasReverse ? `Combined into round-trip ${to} ⇄ ${from}` : `Added flight ${from} → ${to}`));
       });
 
       document.getElementById('btnEmbedModal').addEventListener('click', () => {
