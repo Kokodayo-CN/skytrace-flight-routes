@@ -776,7 +776,7 @@
       if (f && f.aircraftType && AIRCRAFT_TYPES[f.aircraftType]) {
         return [f.aircraftType];
       }
-      return ['narrowbody'];
+      return [];
     }
 
     function getLargestAircraftType(types) {
@@ -796,14 +796,24 @@
 
     function formatLegAircraftLabel(f) {
       const types = getFlightAircraftTypes(f);
+      if (types.length === 0) return 'Unassigned';
       if (types.length > 1) return 'Multiple';
       return getAircraftTypeInfo(types[0]).label;
+    }
+
+    function serializeFlightForJson(f) {
+      const types = getFlightAircraftTypes(f);
+      return {
+        ...f,
+        aircraftTypes: types,
+        aircraftType: types.length > 0 ? getLargestAircraftType(types) : ''
+      };
     }
 
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          flights: state.flights,
+          flights: state.flights.map(serializeFlightForJson),
           customAirports: state.customAirports,
           theme: state.ui.theme,
         }));
@@ -815,7 +825,7 @@
       if (!state.linkedFileHandle) return;
       try {
         const writable = await state.linkedFileHandle.createWritable();
-        await writable.write(JSON.stringify(state.flights, null, 2));
+        await writable.write(JSON.stringify(state.flights.map(serializeFlightForJson), null, 2));
         await writable.close();
       } catch (err) {
         document.getElementById('fileSyncStatus').textContent = 'Sync paused (re-link file)';
@@ -824,7 +834,7 @@
 
     async function linkLocalFile() {
       if (!window.showOpenFilePicker) {
-        downloadFile('routes.local.json', JSON.stringify(state.flights, null, 2), 'application/json');
+        downloadFile('routes.local.json', JSON.stringify(state.flights.map(serializeFlightForJson), null, 2), 'application/json');
         showToast('Direct file sync requires Chrome/Edge — downloaded routes.local.json');
         return;
       }
@@ -844,7 +854,8 @@
               from: String(f.from || '').toUpperCase(),
               to: String(f.to || '').toUpperCase(),
               notes: f.notes || '',
-        aircraftType: f.aircraftType || 'narrowbody',
+        aircraftTypes: getFlightAircraftTypes(f),
+              aircraftType: getFlightAircraftTypes(f).length > 0 ? getLargestAircraftType(getFlightAircraftTypes(f)) : '',
               isSample: false,
             }));
           }
@@ -875,7 +886,8 @@
               from: String(f.from || '').toUpperCase(),
               to: String(f.to || '').toUpperCase(),
               notes: f.notes || '',
-        aircraftType: f.aircraftType || 'narrowbody',
+        aircraftTypes: getFlightAircraftTypes(f),
+              aircraftType: getFlightAircraftTypes(f).length > 0 ? getLargestAircraftType(getFlightAircraftTypes(f)) : '',
               isSample: false,
             }));
             const el = document.getElementById('fileSyncStatus');
@@ -947,7 +959,7 @@
         if (state.ui.filterCountries.length > 0 && !state.ui.filterCountries.includes(a1?.country) && !state.ui.filterCountries.includes(a2?.country)) return false;
         if (state.ui.filterAirports.length > 0 && !state.ui.filterAirports.includes(f.from) && !state.ui.filterAirports.includes(f.to)) return false;
         if (state.ui.filterRoutes.length > 0 && !state.ui.filterRoutes.includes([f.from, f.to].sort().join('--'))) return false; if (state.ui.filterHauls.length > 0 && !state.ui.filterHauls.includes(getHaulType(km))) return false;
-        if (state.ui.filterAircraft.length > 0 && !getFlightAircraftTypes(f).some(t => state.ui.filterAircraft.includes(t))) return false;
+        if (state.ui.filterAircraft.length > 0 && !((getFlightAircraftTypes(f).length === 0 && state.ui.filterAircraft.includes('unassigned')) || getFlightAircraftTypes(f).some(t => state.ui.filterAircraft.includes(t)))) return false;
         if (q) {
           const hay = [
             f.from, f.to, a1?.icao, a2?.icao, f.airline, f.flightNo, f.notes,
@@ -1106,7 +1118,7 @@
       const acList = document.getElementById('listFilterAircraft');
       if (acList) {
         const selected = Array.isArray(state.ui.filterAircraft) ? state.ui.filterAircraft : [];
-        acList.innerHTML = Object.entries(AIRCRAFT_TYPES).map(([val, info]) => {
+        acList.innerHTML = [...Object.entries(AIRCRAFT_TYPES), ['unassigned', { label: 'Unassigned' }]].map(([val, info]) => {
           const checked = selected.includes(val) ? 'checked' : '';
           return '<label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-800 cursor-pointer"><input type="checkbox" value="' + escapeHtml(val) + '" ' + checked + ' class="rounded border-slate-600 bg-slate-950 text-sky-500 focus:ring-sky-500" /><span class="truncate">' + escapeHtml(info.label) + '</span></label>';
         }).join('');
@@ -1750,7 +1762,7 @@
       card.classList.remove('hidden');
     }
 
-    function handleRouteClick(routeData) { if (!routeData || !routeData.from || !routeData.to) return; const key = [routeData.from.code, routeData.to.code].sort().join('--'); clearMapSelectionFilter(); state.ui.filterRoutes = [key]; state.ui.selectedRouteKey = key; updateStatsAndFilters(); renderFlightList(); renderMapGeometry(); const card = document.getElementById('airportCard'); document.getElementById('btnFlyFromHere').classList.add('hidden'); const flights = Array.isArray(routeData.flights) ? routeData.flights : []; const dirs = new Set(flights.map(f => `${f.from}-${f.to}`)); const isRoundTrip = dirs.size >= 2; const arrow = isRoundTrip ? '⇄' : '→'; const km = routeData.km || 0; const totalMin = Math.round((km / 800) * 60 + 30); const estTime = `${Math.floor(totalMin / 60)}h ${totalMin % 60}m`; const distColor = routeData.color || (km >= 6000 ? '#f43f5e' : km >= 2500 ? '#f59e0b' : '#38bdf8'); const fFlag = getFlagUrl(routeData.from.country); const tFlag = getFlagUrl(routeData.to.country); document.getElementById('acCode').textContent = `${routeData.from.code} ${arrow} ${routeData.to.code}`; document.getElementById('acCountry').textContent = isRoundTrip ? 'Round trip' : 'Route'; document.getElementById('acName').innerHTML = `${fFlag ? `<img src="${fFlag}" class="inline w-4 h-3 mr-1 rounded-sm">` : ''}${escapeHtml(routeData.from.name)} <span class="text-slate-500 mx-1">${arrow}</span> ${tFlag ? `<img src="${tFlag}" class="inline w-4 h-3 mr-1 rounded-sm">` : ''}${escapeHtml(routeData.to.name)}`; document.getElementById('acCity').textContent = `${routeData.from.city} ${arrow} ${routeData.to.city}`; document.getElementById('acCount').textContent = flights.length; document.getElementById('acRoutes').innerHTML = `<div class="space-y-1.5"><div class="flex items-center justify-between px-2 py-1.5 rounded bg-slate-950/60 border border-slate-800"><span class="text-slate-400 text-[11px]">Distance</span><span class="font-mono font-semibold text-[11px]" style="color:${distColor}">${km.toLocaleString()} km</span></div><div class="flex items-center justify-between px-2 py-1.5 rounded bg-slate-950/60 border border-slate-800"><span class="text-slate-400 text-[11px]">Est. flight time</span><span class="font-mono text-slate-200 text-[11px]">~${estTime}</span></div><div class="flex items-center justify-between px-2 py-1.5 rounded bg-slate-950/60 border border-slate-800"><span class="text-slate-400 text-[11px]">Aircraft</span><span class="font-mono text-slate-200 text-[11px]">${escapeHtml([...new Set(flights.flatMap(f => getFlightAircraftTypes(f)))].map(t => getAircraftTypeInfo(t).label).join(', '))}</span></div></div>`; card.classList.remove('hidden'); } function handleCountryClick(iso2) { if (!iso2) return; clearMapSelectionFilter(); state.ui.filterCountries = [iso2]; state.ui.selectedCountry = iso2; updateStatsAndFilters(); renderFlightList(); renderMapGeometry(); const card = document.getElementById('airportCard'); document.getElementById('btnFlyFromHere').classList.add('hidden'); const flag = getFlagUrl(iso2); const fullName = typeof getCountryName === 'function' ? getCountryName(iso2) : iso2; const matchingRoutes = computeRouteData(getFilteredFlights()).filter(r => r.from.country === iso2 || r.to.country === iso2); const visitedAirports = new Set(); matchingRoutes.forEach(r => { if (r.from.country === iso2) visitedAirports.add(r.from.code); if (r.to.country === iso2) visitedAirports.add(r.to.code); }); document.getElementById('acCode').innerHTML = `${flag ? `<img src="${flag}" class="inline w-4 h-3 mr-1 rounded-sm align-middle">` : ''}${escapeHtml(iso2)}`; document.getElementById('acCountry').textContent = 'Country'; document.getElementById('acName').textContent = fullName; document.getElementById('acCity').textContent = `${visitedAirports.size} visited airport${visitedAirports.size === 1 ? '' : 's'}`; document.getElementById('acCount').textContent = matchingRoutes.length; document.getElementById('acRoutes').innerHTML = matchingRoutes.length === 0 ? '<div class="text-slate-500">No routes in current filter</div>' : matchingRoutes.map(r => `<div class="flex items-center justify-between px-2 py-1 rounded bg-slate-950/60 border border-slate-800"><span class="font-mono font-semibold text-sky-300 text-[11px]">${r.from.code} - ${r.to.code}</span><span class="font-mono text-slate-400 text-[10px]">${r.km.toLocaleString()} km</span></div>`).join(''); card.classList.remove('hidden'); } function toggleMapPickMode(force) {
+    function handleRouteClick(routeData) { if (!routeData || !routeData.from || !routeData.to) return; const key = [routeData.from.code, routeData.to.code].sort().join('--'); clearMapSelectionFilter(); state.ui.filterRoutes = [key]; state.ui.selectedRouteKey = key; updateStatsAndFilters(); renderFlightList(); renderMapGeometry(); const card = document.getElementById('airportCard'); document.getElementById('btnFlyFromHere').classList.add('hidden'); const flights = Array.isArray(routeData.flights) ? routeData.flights : []; const dirs = new Set(flights.map(f => `${f.from}-${f.to}`)); const isRoundTrip = dirs.size >= 2; const arrow = isRoundTrip ? '⇄' : '→'; const km = routeData.km || 0; const totalMin = Math.round((km / 800) * 60 + 30); const estTime = `${Math.floor(totalMin / 60)}h ${totalMin % 60}m`; const distColor = routeData.color || (km >= 6000 ? '#f43f5e' : km >= 2500 ? '#f59e0b' : '#38bdf8'); const fFlag = getFlagUrl(routeData.from.country); const tFlag = getFlagUrl(routeData.to.country); document.getElementById('acCode').textContent = `${routeData.from.code} ${arrow} ${routeData.to.code}`; document.getElementById('acCountry').textContent = isRoundTrip ? 'Round trip' : 'Route'; document.getElementById('acName').innerHTML = `${fFlag ? `<img src="${fFlag}" class="inline w-4 h-3 mr-1 rounded-sm">` : ''}${escapeHtml(routeData.from.name)} <span class="text-slate-500 mx-1">${arrow}</span> ${tFlag ? `<img src="${tFlag}" class="inline w-4 h-3 mr-1 rounded-sm">` : ''}${escapeHtml(routeData.to.name)}`; document.getElementById('acCity').textContent = `${routeData.from.city} ${arrow} ${routeData.to.city}`; document.getElementById('acCount').textContent = flights.length; document.getElementById('acRoutes').innerHTML = `<div class="space-y-1.5"><div class="flex items-center justify-between px-2 py-1.5 rounded bg-slate-950/60 border border-slate-800"><span class="text-slate-400 text-[11px]">Distance</span><span class="font-mono font-semibold text-[11px]" style="color:${distColor}">${km.toLocaleString()} km</span></div><div class="flex items-center justify-between px-2 py-1.5 rounded bg-slate-950/60 border border-slate-800"><span class="text-slate-400 text-[11px]">Est. flight time</span><span class="font-mono text-slate-200 text-[11px]">~${estTime}</span></div><div class="flex items-center justify-between px-2 py-1.5 rounded bg-slate-950/60 border border-slate-800"><span class="text-slate-400 text-[11px]">Aircraft</span><span class="font-mono text-slate-200 text-[11px]">${escapeHtml([...new Set(flights.flatMap(f => getFlightAircraftTypes(f)))].map(t => getAircraftTypeInfo(t).label).join(', ') || 'Unassigned')}</span></div></div>`; card.classList.remove('hidden'); } function handleCountryClick(iso2) { if (!iso2) return; clearMapSelectionFilter(); state.ui.filterCountries = [iso2]; state.ui.selectedCountry = iso2; updateStatsAndFilters(); renderFlightList(); renderMapGeometry(); const card = document.getElementById('airportCard'); document.getElementById('btnFlyFromHere').classList.add('hidden'); const flag = getFlagUrl(iso2); const fullName = typeof getCountryName === 'function' ? getCountryName(iso2) : iso2; const matchingRoutes = computeRouteData(getFilteredFlights()).filter(r => r.from.country === iso2 || r.to.country === iso2); const visitedAirports = new Set(); matchingRoutes.forEach(r => { if (r.from.country === iso2) visitedAirports.add(r.from.code); if (r.to.country === iso2) visitedAirports.add(r.to.code); }); document.getElementById('acCode').innerHTML = `${flag ? `<img src="${flag}" class="inline w-4 h-3 mr-1 rounded-sm align-middle">` : ''}${escapeHtml(iso2)}`; document.getElementById('acCountry').textContent = 'Country'; document.getElementById('acName').textContent = fullName; document.getElementById('acCity').textContent = `${visitedAirports.size} visited airport${visitedAirports.size === 1 ? '' : 's'}`; document.getElementById('acCount').textContent = matchingRoutes.length; document.getElementById('acRoutes').innerHTML = matchingRoutes.length === 0 ? '<div class="text-slate-500">No routes in current filter</div>' : matchingRoutes.map(r => `<div class="flex items-center justify-between px-2 py-1 rounded bg-slate-950/60 border border-slate-800"><span class="font-mono font-semibold text-sky-300 text-[11px]">${r.from.code} - ${r.to.code}</span><span class="font-mono text-slate-400 text-[10px]">${r.km.toLocaleString()} km</span></div>`).join(''); card.classList.remove('hidden'); } function toggleMapPickMode(force) {
       state.ui.mapPickMode = typeof force === 'boolean' ? force : !state.ui.mapPickMode;
       state.ui.mapPickOrigin = null;
       const banner = document.getElementById('mapPickBanner');
@@ -1798,11 +1810,11 @@
           const fAB = (g.hasAB && g.hasBA) ? (g.flights.find(x => x.from === g.first.from && x.to === g.first.to) || g.flights[0]) : g.flights[0];
         const fBA = (g.hasAB && g.hasBA) ? (g.flights.find(x => x.from === g.first.to && x.to === g.first.from) || g.flights[1]) : null;
         const abLabel = formatLegAircraftLabel(fAB);
-        const abFull = getFlightAircraftTypes(fAB).map(t => getAircraftTypeInfo(t).label).join(', ');
+        const abFull = getFlightAircraftTypes(fAB).map(t => getAircraftTypeInfo(t).label).join(', ') || 'Unassigned (map uses Narrowbody)';
         const aircraftRowHtml = (g.hasAB && g.hasBA && fBA)
           ? (() => {
               const baLabel = formatLegAircraftLabel(fBA);
-              const baFull = getFlightAircraftTypes(fBA).map(t => getAircraftTypeInfo(t).label).join(', ');
+              const baFull = getFlightAircraftTypes(fBA).map(t => getAircraftTypeInfo(t).label).join(', ') || 'Unassigned (map uses Narrowbody)';
               return `<div class="mt-1.5 grid grid-cols-2 gap-1.5">
                 <span class="bg-slate-900/80 border border-slate-700/80 rounded-full px-2 py-0.5 text-[10px] font-sans text-slate-300 truncate text-center" title="${escapeHtml(`${fAB.from}→${fAB.to}: ${abFull}`)}">${escapeHtml(fAB.from)}→${escapeHtml(fAB.to)}: ${escapeHtml(abLabel)}</span>
                 <span class="bg-slate-900/80 border border-slate-700/80 rounded-full px-2 py-0.5 text-[10px] font-sans text-slate-300 truncate text-center" title="${escapeHtml(`${fBA.from}→${fBA.to}: ${baFull}`)}">${escapeHtml(fBA.from)}→${escapeHtml(fBA.to)}: ${escapeHtml(baLabel)}</span>
@@ -2052,7 +2064,7 @@ window.addEventListener('message', (e) => {
         to: f.to,
         notes: f.notes || '',
         aircraftTypes: getFlightAircraftTypes(f),
-      aircraftType: getLargestAircraftType(getFlightAircraftTypes(f)),
+      aircraftType: getFlightAircraftTypes(f).length > 0 ? getLargestAircraftType(getFlightAircraftTypes(f)) : '',
       }));
 
       const allAirports = getAllAirports();
@@ -2208,7 +2220,8 @@ window.addEventListener('message', (e) => {
           airline: f.airline || '',
           flightNo: f.flightNo || '',
           notes: f.notes || '',
-        aircraftType: f.aircraftType || 'narrowbody',
+        aircraftTypes: getFlightAircraftTypes(f),
+              aircraftType: getFlightAircraftTypes(f).length > 0 ? getLargestAircraftType(getFlightAircraftTypes(f)) : '',
           isSample: false,
         }));
         refreshAll();
@@ -2222,7 +2235,8 @@ window.addEventListener('message', (e) => {
           airline: f.airline || '',
           flightNo: f.flightNo || '',
           notes: f.notes || '',
-        aircraftType: f.aircraftType || 'narrowbody',
+        aircraftTypes: getFlightAircraftTypes(f),
+              aircraftType: getFlightAircraftTypes(f).length > 0 ? getLargestAircraftType(getFlightAircraftTypes(f)) : '',
           isSample: false,
         });
         refreshAll();
@@ -2515,7 +2529,7 @@ window.addEventListener('message', (e) => {
 
       document.getElementById('btnLinkLocalFile').addEventListener('click', linkLocalFile);
       document.getElementById('btnSaveLocalJson').addEventListener('click', () => {
-        downloadFile('routes.local.json', JSON.stringify(state.flights, null, 2), 'application/json');
+        downloadFile('routes.local.json', JSON.stringify(state.flights.map(serializeFlightForJson), null, 2), 'application/json');
         showToast('Saved routes.local.json');
       });
       document.getElementById('btnClearSamples').addEventListener('click', () => {
@@ -2585,15 +2599,16 @@ window.addEventListener('message', (e) => {
         }
         const notes = document.getElementById('inputNotes').value.trim();
       const selectedTypes = Array.from(document.querySelectorAll('#inputAircraftTypes input[name="aircraftTypes"]:checked')).map(cb => cb.value);
-        const aircraftTypes = selectedTypes.length > 0 ? selectedTypes : ['narrowbody'];
-        const aircraftType = getLargestAircraftType(aircraftTypes);
+        const isEditingMode = Array.isArray(state.ui.editingFlightIds) && state.ui.editingFlightIds.length > 0;
+        const aircraftTypes = selectedTypes.length > 0 ? selectedTypes : (isEditingMode ? [] : ['narrowbody']);
+        const aircraftType = aircraftTypes.length > 0 ? getLargestAircraftType(aircraftTypes) : '';
         const rt = document.getElementById('inputRoundTrip').checked;
         const retWrap = document.getElementById('returnAircraftWrap');
         const retSelected = (rt && retWrap && !retWrap.classList.contains('hidden'))
           ? Array.from(document.querySelectorAll('#inputReturnAircraftTypes input[name="returnAircraftTypes"]:checked')).map(cb => cb.value)
           : [];
-        const returnAircraftTypes = retSelected.length > 0 ? retSelected : aircraftTypes;
-        const returnAircraftType = getLargestAircraftType(returnAircraftTypes);
+        const returnAircraftTypes = retSelected.length > 0 ? retSelected : (isEditingMode ? [] : aircraftTypes);
+        const returnAircraftType = returnAircraftTypes.length > 0 ? getLargestAircraftType(returnAircraftTypes) : '';
 
         const errEl = document.getElementById('addFormError');
         const editingIds = Array.isArray(state.ui.editingFlightIds) && state.ui.editingFlightIds.length > 0
@@ -2671,7 +2686,7 @@ window.addEventListener('message', (e) => {
         document.getElementById('ioModal').classList.add('hidden');
       });
       document.getElementById('btnExportJson').addEventListener('click', () => {
-        downloadFile('flight-routes.json', JSON.stringify(state.flights, null, 2), 'application/json');
+        downloadFile('flight-routes.json', JSON.stringify(state.flights.map(serializeFlightForJson), null, 2), 'application/json');
       });
       document.getElementById('btnExportCsv').addEventListener('click', () => {
         const header = 'from,to,date,airline,flightNo,notes\n';
@@ -2706,7 +2721,8 @@ window.addEventListener('message', (e) => {
               airline: f.airline || '',
               flightNo: f.flightNo || '',
               notes: f.notes || '',
-        aircraftType: f.aircraftType || 'narrowbody',
+        aircraftTypes: getFlightAircraftTypes(f),
+              aircraftType: getFlightAircraftTypes(f).length > 0 ? getLargestAircraftType(getFlightAircraftTypes(f)) : '',
               isSample: false,
             });
           });
