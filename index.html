@@ -350,7 +350,7 @@
         <div>
           <h3 class="font-semibold text-base flex items-center gap-2">
             <i data-lucide="plane-takeoff" class="w-4 h-4 text-sky-400"></i>
-            Add Route Flown
+            <span id="addModalTitle">Add Route Flown</span>
           </h3>
           <div id="iataStatusBadge" class="text-[11px] text-slate-400 mt-0.5">Loading IATA airport directory...</div>
         </div>
@@ -401,7 +401,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Aircraft Type</label>
+          <label id="lblOutboundAircraft" class="block text-xs font-medium text-slate-400 mb-1">Aircraft Type(s)</label>
           <div id="inputAircraftTypes" class="grid grid-cols-2 gap-1.5 p-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200">
             <label class="flex items-center gap-1.5 cursor-pointer truncate"><input type="checkbox" name="aircraftTypes" value="narrowbody" checked class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" /><span class="truncate">Narrowbody (A320 / 737 / C919)</span></label>
             <label class="flex items-center gap-1.5 cursor-pointer truncate"><input type="checkbox" name="aircraftTypes" value="widebody_sm" class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" /><span class="truncate">Mid-Size Widebody (A330 / 767)</span></label>
@@ -410,6 +410,18 @@
             <label class="flex items-center gap-1.5 cursor-pointer truncate"><input type="checkbox" name="aircraftTypes" value="a380" class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" /><span class="truncate">Airbus A380</span></label>
             <label class="flex items-center gap-1.5 cursor-pointer truncate"><input type="checkbox" name="aircraftTypes" value="regional" class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" /><span class="truncate">Regional Jet (E190 / CRJ)</span></label>
             <label class="flex items-center gap-1.5 cursor-pointer truncate"><input type="checkbox" name="aircraftTypes" value="turboprop" class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" /><span class="truncate">Turboprop (ATR 72 / Dash 8)</span></label>
+          </div>
+        </div>
+        <div id="returnAircraftWrap" class="hidden">
+          <label id="lblReturnAircraft" class="block text-xs font-medium text-slate-400 mb-1">Return Aircraft</label>
+          <div id="inputReturnAircraftTypes" class="grid grid-cols-2 gap-1.5 p-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200">
+            <label class="flex items-center gap-1.5 cursor-pointer truncate"><input type="checkbox" name="returnAircraftTypes" value="narrowbody" checked class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" /><span class="truncate">Narrowbody (A320 / 737 / C919)</span></label>
+            <label class="flex items-center gap-1.5 cursor-pointer truncate"><input type="checkbox" name="returnAircraftTypes" value="widebody_sm" class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" /><span class="truncate">Mid-Size Widebody (A330 / 767)</span></label>
+            <label class="flex items-center gap-1.5 cursor-pointer truncate"><input type="checkbox" name="returnAircraftTypes" value="widebody_lg" class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" /><span class="truncate">Large Widebody (787 / A350 / 777)</span></label>
+            <label class="flex items-center gap-1.5 cursor-pointer truncate"><input type="checkbox" name="returnAircraftTypes" value="b747" class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" /><span class="truncate">Boeing 747</span></label>
+            <label class="flex items-center gap-1.5 cursor-pointer truncate"><input type="checkbox" name="returnAircraftTypes" value="a380" class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" /><span class="truncate">Airbus A380</span></label>
+            <label class="flex items-center gap-1.5 cursor-pointer truncate"><input type="checkbox" name="returnAircraftTypes" value="regional" class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" /><span class="truncate">Regional Jet (E190 / CRJ)</span></label>
+            <label class="flex items-center gap-1.5 cursor-pointer truncate"><input type="checkbox" name="returnAircraftTypes" value="turboprop" class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500" /><span class="truncate">Turboprop (ATR 72 / Dash 8)</span></label>
           </div>
         </div>
         <div>
@@ -426,7 +438,7 @@
 
         <div class="pt-2 flex items-center justify-end gap-2">
           <button type="button" id="btnCancelAddModal" class="px-4 py-2 rounded-lg border border-slate-700 hover:bg-slate-800 text-xs font-medium">Cancel</button>
-          <button type="submit" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition">Save Flight</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition"><span id="btnSubmitAddModal">Save Flight</span></button>
         </div>
       </form>
     </div>
@@ -654,7 +666,7 @@
         searchQuery: '',
         mapPickMode: false,
         mapPickOrigin: null,
-        selectedAirport: null, filterRoutes: [], selectedRouteKey: null, selectedCountry: null,
+        selectedAirport: null, filterRoutes: [], selectedRouteKey: null, selectedCountry: null, editingFlightIds: null,
       },
       globeRotate: [-105, -20],
       globeScale: null,
@@ -780,6 +792,12 @@
         }
       }
       return largest;
+    }
+
+    function formatLegAircraftLabel(f) {
+      const types = getFlightAircraftTypes(f);
+      if (types.length > 1) return 'Multiple';
+      return getAircraftTypeInfo(types[0]).label;
     }
 
     function saveState() {
@@ -1777,9 +1795,22 @@
         const f = g.first;
         const isRoundTrip = g.hasAB && g.hasBA;
         const idsAttr = g.flights.map(x => x.id).join(',');
-          const groupAircraftTypes = [...new Set(g.flights.flatMap(x => getFlightAircraftTypes(x)))];
-          const aircraftLabelsFull = groupAircraftTypes.map(t => getAircraftTypeInfo(t).label).join(', ');
-          const aircraftLabelsShort = groupAircraftTypes.map(t => getAircraftTypeInfo(t).label.split(' (')[0]).join(', ');
+          const fAB = (g.hasAB && g.hasBA) ? (g.flights.find(x => x.from === g.first.from && x.to === g.first.to) || g.flights[0]) : g.flights[0];
+        const fBA = (g.hasAB && g.hasBA) ? (g.flights.find(x => x.from === g.first.to && x.to === g.first.from) || g.flights[1]) : null;
+        const abLabel = formatLegAircraftLabel(fAB);
+        const abFull = getFlightAircraftTypes(fAB).map(t => getAircraftTypeInfo(t).label).join(', ');
+        const aircraftRowHtml = (g.hasAB && g.hasBA && fBA)
+          ? (() => {
+              const baLabel = formatLegAircraftLabel(fBA);
+              const baFull = getFlightAircraftTypes(fBA).map(t => getAircraftTypeInfo(t).label).join(', ');
+              return `<div class="mt-1.5 grid grid-cols-2 gap-1.5">
+                <span class="bg-slate-900/80 border border-slate-700/80 rounded-full px-2 py-0.5 text-[10px] font-sans text-slate-300 truncate text-center" title="${escapeHtml(`${fAB.from}→${fAB.to}: ${abFull}`)}">${escapeHtml(fAB.from)}→${escapeHtml(fAB.to)}: ${escapeHtml(abLabel)}</span>
+                <span class="bg-slate-900/80 border border-slate-700/80 rounded-full px-2 py-0.5 text-[10px] font-sans text-slate-300 truncate text-center" title="${escapeHtml(`${fBA.from}→${fBA.to}: ${baFull}`)}">${escapeHtml(fBA.from)}→${escapeHtml(fBA.to)}: ${escapeHtml(baLabel)}</span>
+              </div>`;
+            })()
+          : `<div class="mt-1.5">
+              <span class="inline-block bg-slate-900/80 border border-slate-700/80 rounded-full px-2 py-0.5 text-[10px] font-sans text-slate-300 truncate max-w-full align-middle" title="${escapeHtml(abFull)}">${escapeHtml(abLabel)}</span>
+            </div>`;
         const a1 = airports[f.from], a2 = airports[f.to];
         const km = haversineKm(a1, a2);
         const color = getHaulColor(km);
@@ -1795,9 +1826,14 @@
                 <span class="font-mono font-bold text-sm text-sky-400 shrink-0">${f.from}</span>
                 <span class="text-[11px] text-slate-300 truncate" title="${escapeHtml(a1?.name || '')}">${escapeHtml(a1?.name || '')}</span>
               </div>
-              <button data-delete-ids="${escapeHtml(idsAttr)}" title="${isRoundTrip ? 'Delete round-trip' : 'Delete route'}" class="opacity-60 group-hover:opacity-100 p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition">
-                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              </button>
+              <div class="flex items-center gap-0.5 shrink-0">
+                <button data-edit-ids="${escapeHtml(idsAttr)}" title="Edit route" class="opacity-60 group-hover:opacity-100 p-1 rounded hover:bg-sky-500/20 text-slate-400 hover:text-sky-400 transition">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button data-delete-ids="${escapeHtml(idsAttr)}" title="${isRoundTrip ? 'Delete round-trip' : 'Delete route'}" class="opacity-60 group-hover:opacity-100 p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
             </div>
             <div class="flex items-center gap-1.5 min-w-0 mt-1 pl-0.5">
               <span class="text-slate-500 text-xs shrink-0">${isRoundTrip ? '⇄' : '→'}</span>
@@ -1810,9 +1846,9 @@
                 <span style="color:${color}">${km.toLocaleString()} km</span>
                 ${isRoundTrip ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[10px] font-sans font-medium leading-none">Round trip</span>' : ''}
               </div>
-              <span class="inline-block bg-slate-900/80 border border-slate-700/80 rounded-full px-2 py-0.5 text-[10px] font-sans text-slate-300 max-w-[140px] truncate align-middle" title="${escapeHtml(aircraftLabelsFull)}">${escapeHtml(aircraftLabelsShort)}</span>
               <span class="text-slate-400">~${estTime}</span>
             </div>
+            ${aircraftRowHtml}
           </div>
         `;
       }).join('');
@@ -1896,6 +1932,7 @@
       searchEl.addEventListener('focus', () => renderDropdown(searchEl.value));
       searchEl.addEventListener('input', () => {
         hiddenEl.value = '';
+      if (hiddenInputId === 'inputFrom' || hiddenInputId === 'inputTo') updateRoundTripAircraftLabels();
         renderDropdown(searchEl.value);
       });
 
@@ -1906,6 +1943,7 @@
         const code = btn.dataset.code;
         const ap = getAllAirports()[code];
         hiddenEl.value = code;
+      if (hiddenInputId === 'inputFrom' || hiddenInputId === 'inputTo') updateRoundTripAircraftLabels();
         searchEl.value = ap ? `${ap.code} — ${ap.city} (${ap.name})` : code;
         dropEl.classList.add('hidden');
       });
@@ -1925,6 +1963,7 @@
       }
       const ap = getAllAirports()[code];
       hiddenEl.value = code;
+      if (hiddenInputId === 'inputFrom' || hiddenInputId === 'inputTo') updateRoundTripAircraftLabels();
       searchEl.value = ap ? `${ap.code} — ${ap.city} (${ap.name})` : code;
     }
 
@@ -2220,14 +2259,95 @@ window.addEventListener('message', (e) => {
       document.body.removeChild(ta);
     }
 
+    function updateRoundTripAircraftLabels() {
+    const rt = Boolean(document.getElementById('inputRoundTrip')?.checked);
+    const from = (document.getElementById('inputFrom')?.value || '').trim().toUpperCase() || 'Origin';
+    const to = (document.getElementById('inputTo')?.value || '').trim().toUpperCase() || 'Destination';
+    const retWrap = document.getElementById('returnAircraftWrap');
+    const lblOut = document.getElementById('lblOutboundAircraft');
+    const lblRet = document.getElementById('lblReturnAircraft');
+    if (retWrap) retWrap.classList.toggle('hidden', !rt);
+    if (lblOut) lblOut.textContent = rt ? `Outbound Aircraft (${from} → ${to})` : 'Aircraft Type(s)';
+    if (lblRet) lblRet.textContent = `Return Aircraft (${to} → ${from})`;
+  }
+
+  function resetAddModalMode() {
+      state.ui.editingFlightIds = null;
+      const titleEl = document.getElementById('addModalTitle');
+      if (titleEl) titleEl.textContent = 'Add Route Flown';
+      const submitEl = document.getElementById('btnSubmitAddModal');
+      if (submitEl) submitEl.textContent = 'Save Flight';
+      document.getElementById('addFlightForm')?.reset();
+      document.querySelectorAll('#inputAircraftTypes input[name="aircraftTypes"]').forEach(cb => {
+        cb.checked = cb.value === 'narrowbody';
+      });
+      document.querySelectorAll('#inputReturnAircraftTypes input[name="returnAircraftTypes"]').forEach(cb => {
+        cb.checked = cb.value === 'narrowbody';
+      });
+      updateRoundTripAircraftLabels();
+      const errEl = document.getElementById('addFormError');
+      if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+    }
+
+    function openEditRouteModal(ids) {
+      const matched = state.flights.filter(f => ids.includes(f.id));
+      if (matched.length === 0) return;
+      const outbound = matched[0];
+      const returnLeg = matched.length === 2 ? matched.find(f => f.from === outbound.to && f.to === outbound.from) : null;
+      const isRT = Boolean(returnLeg);
+
+      state.ui.editingFlightIds = matched.map(f => f.id);
+      const titleEl = document.getElementById('addModalTitle');
+      if (titleEl) titleEl.textContent = 'Edit Route Flown';
+      const submitEl = document.getElementById('btnSubmitAddModal');
+      if (submitEl) submitEl.textContent = 'Update Route';
+
+      const allAirports = getAllAirports();
+      const aFrom = allAirports[outbound.from];
+      const aTo = allAirports[outbound.to];
+      document.getElementById('inputFrom').value = outbound.from;
+      document.getElementById('inputFromSearch').value = aFrom ? `${aFrom.iata} - ${aFrom.city || aFrom.name}` : outbound.from;
+      document.getElementById('inputTo').value = outbound.to;
+      document.getElementById('inputToSearch').value = aTo ? `${aTo.iata} - ${aTo.city || aTo.name}` : outbound.to;
+      document.getElementById('inputNotes').value = outbound.notes || '';
+
+      const rtCb = document.getElementById('inputRoundTrip');
+      if (rtCb) rtCb.checked = isRT;
+
+      const outTypes = getFlightAircraftTypes(outbound);
+      document.querySelectorAll('#inputAircraftTypes input[name="aircraftTypes"]').forEach(cb => {
+        cb.checked = outTypes.includes(cb.value);
+      });
+
+      const retWrap = document.getElementById('returnAircraftWrap');
+      updateRoundTripAircraftLabels();
+      const retTypes = returnLeg ? getFlightAircraftTypes(returnLeg) : outTypes;
+      document.querySelectorAll('#inputReturnAircraftTypes input[name="returnAircraftTypes"]').forEach(cb => {
+        cb.checked = retTypes.includes(cb.value);
+      });
+
+      const errEl = document.getElementById('addFormError');
+      if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+      document.getElementById('addFlightModal')?.classList.remove('hidden');
+    }
+
     function wireEvents() {
       setupAirportCombobox('inputFromSearch', 'inputFrom', 'fromDropdown');
       setupAirportCombobox('inputToSearch', 'inputTo', 'toDropdown');
 
       document.getElementById('btnAddFlight').addEventListener('click', () => openAddFlightModal());
       document.getElementById('btnEmbedAdd').addEventListener('click', () => openAddFlightModal());
-      document.getElementById('btnCloseAddModal').addEventListener('click', () => document.getElementById('addFlightModal').classList.add('hidden'));
-      document.getElementById('btnCancelAddModal').addEventListener('click', () => document.getElementById('addFlightModal').classList.add('hidden'));
+      document.getElementById('btnCloseAddModal').addEventListener('click', () => { resetAddModalMode(); document.getElementById('addFlightModal').classList.add('hidden'); });
+      document.getElementById('btnCancelAddModal').addEventListener('click', () => { resetAddModalMode(); document.getElementById('addFlightModal').classList.add('hidden'); });
+      document.getElementById('inputRoundTrip')?.addEventListener('change', (e) => {
+        updateRoundTripAircraftLabels();
+      });
 
       document.getElementById('btnMapPick').addEventListener('click', () => toggleMapPickMode());
       document.getElementById('btnCancelPick').addEventListener('click', () => toggleMapPickMode(false));
@@ -2407,6 +2527,12 @@ window.addEventListener('message', (e) => {
       // (Inline aircraft dropdown replaced by read-only badge)
 
       document.getElementById('flightList').addEventListener('click', e => {
+        const editBtn = e.target.closest('[data-edit-ids]');
+        if (editBtn) {
+          const ids = (editBtn.dataset.editIds || '').split(',').map(s => s.trim()).filter(Boolean);
+          if (ids.length > 0) openEditRouteModal(ids);
+          return;
+        }
         const btn = e.target.closest('[data-delete-ids], [data-delete-id]');
         if (!btn) return;
         const ids = (btn.dataset.deleteIds || btn.dataset.deleteId || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -2462,14 +2588,25 @@ window.addEventListener('message', (e) => {
         const aircraftTypes = selectedTypes.length > 0 ? selectedTypes : ['narrowbody'];
         const aircraftType = getLargestAircraftType(aircraftTypes);
         const rt = document.getElementById('inputRoundTrip').checked;
+        const retWrap = document.getElementById('returnAircraftWrap');
+        const retSelected = (rt && retWrap && !retWrap.classList.contains('hidden'))
+          ? Array.from(document.querySelectorAll('#inputReturnAircraftTypes input[name="returnAircraftTypes"]:checked')).map(cb => cb.value)
+          : [];
+        const returnAircraftTypes = retSelected.length > 0 ? retSelected : aircraftTypes;
+        const returnAircraftType = getLargestAircraftType(returnAircraftTypes);
+
         const errEl = document.getElementById('addFormError');
-        const hasExact = state.flights.some(f => f.from === from && f.to === to);
+        const editingIds = Array.isArray(state.ui.editingFlightIds) && state.ui.editingFlightIds.length > 0
+          ? new Set(state.ui.editingFlightIds)
+          : null;
+        const pool = editingIds ? state.flights.filter(f => !editingIds.has(f.id)) : state.flights;
+        const hasExact = pool.some(f => f.from === from && f.to === to);
         if (hasExact) {
           errEl.textContent = `This route (${from} → ${to}) already exists in your log.`;
           errEl.classList.remove('hidden');
           return;
         }
-        const hasReverse = state.flights.some(f => f.from === to && f.to === from);
+        const hasReverse = pool.some(f => f.from === to && f.to === from);
         if (rt && hasReverse) {
           errEl.textContent = `This route overlaps with an existing flight between ${from} and ${to}.`;
           errEl.classList.remove('hidden');
@@ -2477,14 +2614,19 @@ window.addEventListener('message', (e) => {
         }
         errEl.classList.add('hidden');
 
-        state.flights.push({ id: `flt-${Date.now()}`, from, to, date: '', airline: '', flightNo: '', notes, aircraftTypes, aircraftType, isSample: false });
-        if (rt) {
-          state.flights.push({ id: `flt-${Date.now()}-rt`, from: to, to: from, date: '', airline: '', flightNo: '', notes: notes ? `${notes} (Return)` : 'Return', aircraftTypes, aircraftType, isSample: false });
+        if (editingIds) {
+          state.flights = state.flights.filter(f => !editingIds.has(f.id));
         }
+        const ts = Date.now();
+        state.flights.push({ id: `flt-${ts}`, from, to, date: '', airline: '', flightNo: '', notes, aircraftTypes, aircraftType, isSample: false });
+        if (rt) {
+          state.flights.push({ id: `flt-${ts}-rt`, from: to, to: from, date: '', airline: '', flightNo: '', notes: notes ? `${notes} (Return)` : 'Return', aircraftTypes: returnAircraftTypes, aircraftType: returnAircraftType, isSample: false });
+        }
+        const wasEditing = Boolean(editingIds);
+        resetAddModalMode();
         document.getElementById('addFlightModal').classList.add('hidden');
-        document.getElementById('addFlightForm').reset();
         refreshAll();
-        showToast(rt ? `Added round-trip ${from} ⇄ ${to}` : (hasReverse ? `Combined into round-trip ${to} ⇄ ${from}` : `Added flight ${from} → ${to}`));
+        showToast(wasEditing ? 'Route updated' : (rt ? `Added round-trip ${from} ⇄ ${to}` : (hasReverse ? `Combined into round-trip ${to} ⇄ ${from}` : `Added flight ${from} → ${to}`)));
       });
 
       document.getElementById('btnEmbedModal').addEventListener('click', () => {
