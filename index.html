@@ -157,12 +157,12 @@
 
           <button id="btnToggleTags" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-sky-500/40 bg-slate-900/90 backdrop-blur text-[11px] font-medium text-sky-300 shadow-lg transition">
             <i data-lucide="tag" class="w-3.5 h-3.5"></i>
-            <span>Airport Tags</span>
+            <span class="embed-mobile-hide-label">Airport Tags</span>
           </button>
 
           <button id="btnTogglePlanes" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/40 bg-slate-900/90 backdrop-blur text-[11px] font-medium text-emerald-300 shadow-lg transition">
             <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
-            <span class="hidden sm:inline">Live Planes</span>
+            <span class="hidden sm:inline embed-mobile-hide-label">Live Planes</span>
           </button>
         </div>
 
@@ -920,7 +920,7 @@
       if (['naturalEarth1', 'orthographic'].includes(params.get('proj'))) {
         state.ui.projection = params.get('proj');
       }
-      if (params.get('tags') === '0') state.ui.showTags = false; if (state.ui.embedMode && window.innerWidth < 768) { if (params.get('tags') !== '1') state.ui.showTags = false; if (params.get('planes') !== '1') state.ui.showPlanes = false; if (params.get('stats') !== '1') state.ui.showStats = false; }
+      if (params.get('tags') === '0') state.ui.showTags = false; if (state.ui.embedMode && window.innerWidth < 768) { if (!['naturalEarth1', 'orthographic'].includes(params.get('proj')) && !state.ui.embedCountry) state.ui.projection = 'orthographic'; if (params.get('planes') !== '1') state.ui.showPlanes = false; if (params.get('stats') !== '1') state.ui.showStats = false; }
       if (params.get('stats') === '0') state.ui.showStats = false;
       if (params.get('readonly') === '1') state.ui.allowEmbedAdd = false;
       const embCountry = (params.get('country') || '').trim().toUpperCase();
@@ -2201,7 +2201,7 @@ window.addEventListener('message', (e) => {
 
     function applyEmbedLayout() {
       const isEmbed = state.ui.embedMode || state.ui.embedPreview;
-      const isCountryEmbed = isEmbed && !!state.ui.embedCountry;
+      const isCountryEmbed = isEmbed && !!state.ui.embedCountry; const isMobileEmbed = isEmbed && window.innerWidth < 768; document.querySelectorAll('.embed-mobile-hide-label').forEach(el => { el.style.display = isMobileEmbed ? 'none' : ''; });
       document.getElementById('appHeader').classList.toggle('hidden', isEmbed);
       document.getElementById('embedBar').classList.toggle('hidden', !isEmbed || isCountryEmbed);
       document.getElementById('sidebar').classList.toggle('hidden', isEmbed);
