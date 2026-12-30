@@ -815,6 +815,7 @@
     }
 
     function saveState() {
+      if (state.ui.embedMode) return;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           flights: state.flights.map(serializeFlightForJson),
@@ -927,7 +928,7 @@
         } catch (_) {}
       }
 
-      if (!loadedFromUrl) {
+      if (!loadedFromUrl && !state.ui.embedMode) {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (raw) {
