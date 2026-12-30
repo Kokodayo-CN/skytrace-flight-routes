@@ -920,7 +920,7 @@
       if (['naturalEarth1', 'orthographic'].includes(params.get('proj'))) {
         state.ui.projection = params.get('proj');
       }
-      if (params.get('tags') === '0') state.ui.showTags = false; if (state.ui.embedMode && window.innerWidth < 768) { if (params.get('tags') !== '1') state.ui.showTags = false; if (params.get('planes') !== '1') state.ui.showPlanes = false; }
+      if (params.get('tags') === '0') state.ui.showTags = false; if (state.ui.embedMode && window.innerWidth < 768) { if (params.get('tags') !== '1') state.ui.showTags = false; if (params.get('planes') !== '1') state.ui.showPlanes = false; if (params.get('stats') !== '1') state.ui.showStats = false; }
       if (params.get('stats') === '0') state.ui.showStats = false;
       if (params.get('readonly') === '1') state.ui.allowEmbedAdd = false;
       const embCountry = (params.get('country') || '').trim().toUpperCase();
@@ -2206,7 +2206,7 @@ window.addEventListener('message', (e) => {
       document.getElementById('embedBar').classList.toggle('hidden', !isEmbed || isCountryEmbed);
       document.getElementById('sidebar').classList.toggle('hidden', isEmbed);
       document.getElementById('sidebar').classList.toggle('lg:flex', !isEmbed);
-      document.getElementById('statsBar').classList.toggle('hidden', isCountryEmbed || !state.ui.showStats);
+      document.getElementById('statsBar').classList.toggle('hidden', isCountryEmbed || !state.ui.showStats || (isEmbed && window.innerWidth < 768));
       const zoomCtrl = document.getElementById('btnZoomIn')?.parentElement;
       if (zoomCtrl) zoomCtrl.classList.toggle('hidden', isCountryEmbed);
       const projCtrl = document.querySelector('.proj-btn')?.parentElement;
